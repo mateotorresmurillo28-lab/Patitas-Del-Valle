@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Un mundo feliz para ellos{% endblock %}
+{% block content %}
+<section class="hero-wrap">
+  <div class="container hero-grid">
+    <div class="hero-copy animar-entrada">
+      <span class="eyebrow"><span class="eyebrow-punto"></span> TODO LO QUE MERECEN, CERCA DE CASA</span>
+      <h1>Su mundo es mejor <em>contigo.</em><br>El nuestro, cuidándolos.</h1>
+      <p class="hero-texto">Productos elegidos con cariño, servicios de confianza y pequeños detalles para una vida feliz juntos.</p>
+      <div class="hero-acciones"><a class="btn-principal" href="{% url 'lista_productos' %}">Explorar la tienda <span>↗</span></a><a class="btn-texto" href="{% url 'lista_servicios' %}">Conoce nuestros servicios <span>→</span></a></div>
+      <div class="hero-confianza"><div class="avatar-stack"><span>🐕</span><span>🐈</span><span>🐾</span></div><p><strong>Una comunidad que los ama</strong><br><small>Bienestar para cada etapa de su vida</small></p></div>
+    </div>
+    <div class="hero-visual animar-entrada animar-retardo">
+      <div class="hero-foto-marco"><img src="{% static 'images/hero-perro.jpg' %}" alt="Golden retriever alegre, listo para recibir todo el cariño" fetchpriority="high"><div class="hero-foto-brillo"></div></div>
+      <div class="hero-sticker"><span class="sticker-patita">✳</span><span>FELICES<br><strong>JUNTOS</strong></span></div>
+      <div class="hero-nota"><span class="nota-icono">♡</span><span>El amor también<br>se demuestra cuidando.</span></div>
+      <span class="hero-estrella estrella-uno">✳</span><span class="hero-estrella estrella-dos">✦</span>
+    </div>
+  </div>
+  <div class="hero-banda"><div class="container banda-inner"><span>Hecho para sus momentos favoritos</span><span class="banda-separador">✳</span><span>Atención cercana en Cali</span><span class="banda-separador">✳</span><span>Amor en cada detalle</span></div></div>
+</section>
+
+<section class="container seccion-categorias" data-reveal>
+  <div class="titulo-seccion"><div><span class="eyebrow">TODO PARA CONSENTIRLOS</span><h2>Un lugar para cada <em>aventura.</em></h2></div><a class="enlace-flecha" href="{% url 'lista_productos' %}">Ver toda la tienda <span>↗</span></a></div>
+  <div class="categorias-grid">{% for categoria in categorias %}
+    <a class="categoria-tile {% cycle 'categoria-verde' 'categoria-durazno' 'categoria-lila' %}" href="{% url 'lista_productos' %}?categoria={{ categoria.id }}"><span class="categoria-numero">{{ forloop.counter|stringformat:'02d' }} / PATITAS</span><span class="categoria-icono">{% if forloop.counter == 1 %}🥣{% elif forloop.counter == 2 %}🎾{% elif forloop.counter == 3 %}🦮{% elif forloop.counter == 4 %}🫧{% elif forloop.counter == 5 %}✿{% else %}🎒{% endif %}</span><strong>{{ categoria.nombre }}</strong><span class="categoria-link">Explorar <b>↗</b></span></a>
+  {% empty %}<a class="categoria-tile categoria-verde" href="{% url 'lista_productos' %}"><span class="categoria-numero">DESCUBRE LA TIENDA</span><span class="categoria-icono">🐾</span><strong>Todo para su<br>mejor amigo.</strong><span class="categoria-link">Explorar <b>↗</b></span></a>{% endfor %}</div>
+</section>
+
+<section class="seccion-productos" data-reveal><div class="container">
+  <div class="titulo-seccion"><div><span class="eyebrow">SELECCIONADOS PARA ELLOS</span><h2>Favoritos de la <em>manada.</em></h2><p>Calidad, juego y bienestar en cada elección.</p></div><a class="enlace-flecha" href="{% url 'lista_productos' %}">Descubrir productos <span>↗</span></a></div>
+  <div class="row g-4">{% for producto in productos %}<div class="col-6 col-lg-3"><article class="producto-card h-100"><a class="producto-foto" href="{% url 'detalle_producto' producto.id %}">{% include 'app_catalogo/includes/imagen_producto.html' with producto=producto clase='producto-foto-img' %}<span class="producto-tag">{{ producto.categoria.nombre }}</span></a><div class="producto-info"><h3><a href="{% url 'detalle_producto' producto.id %}">{{ producto.nombre }}</a></h3><p>{{ producto.descripcion|truncatechars:62 }}</p><div class="producto-pie"><strong>${{ producto.precio|floatformat:0 }}</strong><a href="{% url 'detalle_producto' producto.id %}" aria-label="Ver {{ producto.nombre }}">↗</a></div></div></article></div>{% empty %}<div class="col-12"><div class="empty-state"><span>🐾</span><h3>Estamos preparando la tienda</h3><p>Muy pronto encontrarás aquí sus nuevos favoritos.</p></div></div>{% endfor %}</div>
+</div></section>
+
+<section class="container seccion-servicios" data-reveal>
+  <div class="servicios-intro"><span class="eyebrow">CUIDADO QUE SE SIENTE</span><h2>Su bienestar, en<br><em>buenas manos.</em></h2><p>Un equipo cercano y servicios pensados para que se sientan seguros, tranquilos y muy queridos.</p><a class="btn-principal" href="{% url 'lista_servicios' %}">Ver todos los servicios <span>↗</span></a></div>
+  <div class="servicios-lista">{% for servicio in servicios %}<article class="servicio-row"><div class="servicio-mini-foto">{% if servicio.tipo == 'VETERINARIA' %}<img src="{% static 'images/hero-perro.jpg' %}" alt="Cuidado veterinario" loading="lazy">{% elif servicio.tipo == 'PASEO' %}<img src="{% static 'images/perros.jpg' %}" alt="Perros disfrutando de un paseo" loading="lazy">{% else %}<img src="{% static 'images/gato.jpg' %}" alt="Mascota en sesión de cuidado" loading="lazy">{% endif %}</div><div class="servicio-row-text"><span>{{ servicio.get_tipo_display }} · {{ servicio.duracion_minutos }} min</span><h3>{{ servicio.nombre }}</h3><p>{{ servicio.descripcion|default:'Atención amable y cuidadosa para tu mascota.'|truncatechars:96 }}</p></div><a class="servicio-ir" href="{% if user.is_authenticated %}{% url 'agendar' servicio.id %}{% else %}{% url 'login' %}{% endif %}" aria-label="Ver {{ servicio.nombre }}">↗</a></article>{% empty %}<p class="text-muted">Próximamente tendremos servicios disponibles.</p>{% endfor %}</div>
+</section>
+
+<section class="container historia-banner" data-reveal><div class="historia-foto"><img src="{% static 'images/perros.jpg' %}" alt="Dos perros disfrutando juntos en el parque" loading="lazy"><span>HECHO PARA COMPARTIR</span></div><div class="historia-copy"><span class="eyebrow">MÁS QUE UNA TIENDA</span><h2>Porque ellos no son una parte de la familia. <em>Son familia.</em></h2><p>Por eso escogemos cada producto y servicio pensando en lo que más importa: verlos sanos, tranquilos y felices a tu lado.</p><a class="btn-principal" href="{% url 'lista_servicios' %}">Conócenos mejor <span>↗</span></a></div></section>
+{% endblock %}
