@@ -3,13 +3,33 @@
 @media(max-width:767.98px){.hero-grid{grid-template-columns:1fr;gap:1rem;padding-top:3rem;padding-bottom:3rem}.hero-copy{padding:0}.hero-copy h1{max-width:600px;font-size:clamp(3rem,10vw,4.5rem)}.hero-texto{font-size:1rem}.hero-visual{width:min(100%,510px);min-height:400px;margin:0 auto}.hero-foto-marco{right:9%;left:9%}.hero-nota{right:0;bottom:11%}.hero-sticker{top:12%;left:0}.banda-inner{justify-content:center;flex-wrap:wrap;padding-top:1rem;padding-bottom:1rem;font-size:.61rem}.banda-inner>span:nth-of-type(4),.banda-inner>span:nth-of-type(5){display:none}.seccion-categorias,.seccion-servicios{padding-top:4.5rem;padding-bottom:4.5rem}.categorias-grid{grid-template-columns:1fr}.categoria-tile{min-height:190px}.titulo-seccion{align-items:flex-start}.titulo-seccion>.enlace-flecha{margin-top:.5rem}.seccion-servicios{grid-template-columns:1fr;gap:2rem}.servicios-intro br{display:none}.historia-banner{grid-template-columns:1fr;margin-bottom:4rem}.historia-foto{height:300px}.historia-copy{padding:2rem}.footer-principal{grid-template-columns:1fr 1fr;padding-top:3rem}.footer-marca{grid-column:1/-1}.footer-final{gap:1rem}.producto-foto{height:200px}}
 @media(max-width:575.98px){.barra-patitas .container{padding-right:1rem;padding-left:1rem}.marca{font-size:1rem}.hero-grid{padding-top:2.5rem}.hero-copy h1{font-size:3.05rem}.hero-acciones{align-items:stretch;flex-direction:column}.btn-principal{justify-content:space-between}.btn-texto{padding:.25rem}.hero-visual{min-height:330px}.hero-foto-marco{right:8%;left:11%;border-radius:48% 48% 24px 24px}.hero-sticker{top:9%;padding:10px 12px}.hero-nota{right:-.4rem;bottom:8%;padding:10px 12px;font-size:.69rem}.hero-confianza{margin-top:2rem}.titulo-seccion{display:block}.titulo-seccion>.enlace-flecha{display:inline-flex;margin-top:1rem}.titulo-seccion h2{font-size:2.2rem}.categoria-tile{min-height:175px}.producto-foto{height:165px}.producto-info{padding:.8rem}.producto-info h3{font-size:.86rem}.producto-info p{font-size:.7rem}.producto-pie strong{font-size:.95rem}.servicio-row{grid-template-columns:66px 1fr 36px;gap:.75rem}.servicio-mini-foto{width:66px;height:65px}.servicio-row-text h3{font-size:.88rem}.servicio-row-text p{font-size:.7rem}.historia-foto{height:240px}.footer-principal{gap:1.5rem}.footer-final{align-items:flex-start;flex-direction:column;gap:.35rem}.imagen-producto,.sin-imagen{height:165px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}[data-reveal]{opacity:1;transform:none}}
-/* Fondo suave y alegre para Patitas del Valle. */
-body {
-    background-color: #f6f7f2 !important;
+/* Fondo ilustrado de huellas, aplicado al lienzo y al hero de portada. */
+body,
+main,
+main > section:first-of-type,
+main > div:first-child,
+.hero,
+.hero-section,
+.hero-home,
+.inicio-hero {
+    background-color: #f8f6ef !important;
     background-image:
-        radial-gradient(ellipse at 8% 8%, rgba(173, 218, 195, 0.42) 0, transparent 32%),
-        radial-gradient(ellipse at 92% 22%, rgba(255, 194, 168, 0.34) 0, transparent 30%),
-        radial-gradient(ellipse at 18% 88%, rgba(246, 224, 159, 0.34) 0, transparent 34%),
+        url("../images/patitas-fondo.svg"),
+        radial-gradient(ellipse at 8% 8%, rgba(173, 218, 195, 0.25) 0, transparent 32%),
         linear-gradient(135deg, #fcfbf6 0%, #eef6f2 52%, #fff8f1 100%) !important;
-    background-attachment: fixed;
+    background-size: 520px 520px, cover, cover !important;
+    background-position: center top, center, center !important;
+    background-repeat: repeat, no-repeat, no-repeat !important;
+    background-attachment: fixed, fixed, fixed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    body {
+        animation: patitas-fondo-movimiento 70s linear infinite;
+    }
+}
+
+@keyframes patitas-fondo-movimiento {
+    from { background-position: 0 0, center, center; }
+    to { background-position: 520px 520px, center, center; }
 }

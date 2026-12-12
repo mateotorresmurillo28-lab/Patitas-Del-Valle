@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="520" viewBox="0 0 520 520" fill="none">
+  <g opacity=".22" fill="#4E9B7A">
+    <ellipse cx="76" cy="58" rx="17" ry="24" transform="rotate(-22 76 58)"/>
+    <ellipse cx="119" cy="43" rx="17" ry="24" transform="rotate(-8 119 43)"/>
+    <ellipse cx="158" cy="60" rx="17" ry="24" transform="rotate(13 158 60)"/>
+    <ellipse cx="187" cy="91" rx="16" ry="22" transform="rotate(31 187 91)"/>
+    <path d="M90 131c-4-25 17-48 43-48 13 0 23 8 32 8 12 0 22-9 36-7 25 3 38 28 29 51-8 19-27 22-43 19-18-3-34-3-51 3-20 7-42-3-46-26Z"/>
+  </g>
+  <g opacity=".20" fill="#F17C5B" transform="translate(254 225) rotate(18)">
+    <ellipse cx="24" cy="18" rx="13" ry="19" transform="rotate(-22 24 18)"/>
+    <ellipse cx="57" cy="8" rx="13" ry="19" transform="rotate(-8 57 8)"/>
+    <ellipse cx="89" cy="19" rx="13" ry="19" transform="rotate(13 89 19)"/>
+    <ellipse cx="112" cy="44" rx="12" ry="17" transform="rotate(31 112 44)"/>
+    <path d="M34 75c-3-20 14-38 34-38 10 0 18 6 26 6 9 0 17-7 28-5 19 2 29 22 22 40-7 15-21 17-34 15-14-2-26-2-40 3-16 6-33-2-36-21Z"/>
+  </g>
+  <g opacity=".18" fill="#D5A84D" transform="translate(55 335) rotate(-17) scale(.78)">
+    <ellipse cx="24" cy="18" rx="13" ry="19" transform="rotate(-22 24 18)"/>
+    <ellipse cx="57" cy="8" rx="13" ry="19" transform="rotate(-8 57 8)"/>
+    <ellipse cx="89" cy="19" rx="13" ry="19" transform="rotate(13 89 19)"/>
+    <ellipse cx="112" cy="44" rx="12" ry="17" transform="rotate(31 112 44)"/>
+    <path d="M34 75c-3-20 14-38 34-38 10 0 18 6 26 6 9 0 17-7 28-5 19 2 29 22 22 40-7 15-21 17-34 15-14-2-26-2-40 3-16 6-33-2-36-21Z"/>
+  </g>
+  <g opacity=".16" fill="#4E9B7A" transform="translate(345 405) rotate(-14) scale(.72)">
+    <ellipse cx="24" cy="18" rx="13" ry="19" transform="rotate(-22 24 18)"/>
+    <ellipse cx="57" cy="8" rx="13" ry="19" transform="rotate(-8 57 8)"/>
+    <ellipse cx="89" cy="19" rx="13" ry="19" transform="rotate(13 89 19)"/>
+    <ellipse cx="112" cy="44" rx="12" ry="17" transform="rotate(31 112 44)"/>
+    <path d="M34 75c-3-20 14-38 34-38 10 0 18 6 26 6 9 0 17-7 28-5 19 2 29 22 22 40-7 15-21 17-34 15-14-2-26-2-40 3-16 6-33-2-36-21Z"/>
+  </g>
+  <g opacity=".24" stroke="#F17C5B" stroke-width="5" stroke-linecap="round">
+    <path d="m394 97 18 18m0-18-18 18m9-27v36m-18-18h36"/>
+    <path d="m235 437 13 13m0-13-13 13m6-20v27m-13-13h27"/>
+  </g>
+  <g opacity=".20" fill="#F17C5B">
+    <path d="M335 106c-10-12-29 1-11 15l11 9 11-9c18-14-1-27-11-15Z"/>
+    <path d="M468 329c-8-10-24 1-9 13l9 8 9-8c15-12-1-23-9-13Z"/>
+  </g>
+</svg>
