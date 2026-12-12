@@ -17,6 +17,8 @@
   <link href="{% static 'css/patitas-cuenta.css' %}" rel="stylesheet">
   <link href="{% static 'css/patitas-demo.css' %}" rel="stylesheet">
   {% block extra_head %}{% endblock %}
+    {% load static %}
+    <link rel="icon" type="image/svg+xml" href="{% static 'images/patitas-favicon.svg' %}">
 </head>
 <body>
   <nav class="navbar navbar-expand-lg navbar-light barra-patitas">
