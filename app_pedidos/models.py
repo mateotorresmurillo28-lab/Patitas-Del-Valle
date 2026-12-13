@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 from app_catalogo.models import Producto
 
@@ -20,6 +21,9 @@ class Pedido(models.Model):
 
     class Meta:
         ordering = ["-creado_en"]
+        constraints = [
+            models.CheckConstraint(condition=Q(total__gt=0), name="pedido_total_positivo"),
+        ]
 
     def __str__(self):
         return f"Pedido #{self.id} de {self.cliente.username}"
@@ -31,6 +35,12 @@ class DetallePedido(models.Model):
     nombre_producto = models.CharField(max_length=120)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
     cantidad = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(precio_unitario__gt=0), name="detalle_pedido_precio_positivo"),
+            models.CheckConstraint(condition=Q(cantidad__gt=0), name="detalle_pedido_cantidad_positiva"),
+        ]
 
     @property
     def subtotal(self):
