@@ -50,7 +50,9 @@ class PedidoAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         with transaction.atomic():
-            estado_anterior = Pedido.objects.get(pk=obj.pk).estado if change else None
+            estado_anterior = (
+                Pedido.objects.select_for_update().get(pk=obj.pk).estado if change else None
+            )
             super().save_model(request, obj, form, change)
             if estado_anterior != "CANCELADO" and obj.estado == "CANCELADO":
                 cantidades = {}
