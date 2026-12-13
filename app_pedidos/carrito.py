@@ -50,7 +50,7 @@ def agregar(request, producto_id, cantidad=1):
 
 
 def fijar(request, producto_id, cantidad):
-    if not isinstance(cantidad, int) or cantidad < 0:
+    if isinstance(cantidad, bool) or not isinstance(cantidad, int) or cantidad < 0:
         return False
     carrito = leer(request).copy()
     clave = str(producto_id)
