@@ -16,9 +16,15 @@ def correo_valido(texto):
 
 
 def validar_cantidad(valor, maximo=None):
-    try:
+    if isinstance(valor, bool):
+        return False
+    if isinstance(valor, int):
+        cantidad = valor
+    elif isinstance(valor, str) and valor.isascii() and valor.isdigit():
         cantidad = int(valor)
-    except (TypeError, ValueError):
+    else:
+        return False
+    if maximo is not None and (isinstance(maximo, bool) or not isinstance(maximo, int)):
         return False
     return cantidad > 0 and (maximo is None or cantidad <= maximo)
 
@@ -29,7 +35,8 @@ def validar_direccion(texto):
 
 def precio_valido(valor):
     try:
-        return Decimal(str(valor)) > 0
+        precio = Decimal(str(valor))
+        return precio.is_finite() and precio > 0
     except (InvalidOperation, TypeError, ValueError):
         return False
 
@@ -39,4 +46,6 @@ def minutos_de_slot_validos(minuto):
 
 
 def calcular_total(precio, cantidad):
-    return Decimal(str(precio)) * int(cantidad)
+    if not precio_valido(precio) or not validar_cantidad(cantidad):
+        raise ValueError("El precio debe ser positivo y la cantidad un entero mayor que cero.")
+    return Decimal(str(precio)) * cantidad
