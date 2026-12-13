@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -36,9 +37,11 @@ def validar_cita(servicio, mascota, fecha_texto):
         errores.append("No atendemos los domingos. Elija de lunes a sábado.")
     if not (HORA_APERTURA <= fecha_hora.hour < HORA_CIERRE):
         errores.append("El horario de atención es de 8:00 a.m. a 5:00 p.m.")
+    if servicio is not None and fecha_hora.hour * 60 + fecha_hora.minute + servicio.duracion_minutos > HORA_CIERRE * 60:
+        errores.append("La duracion del servicio debe terminar antes del cierre.")
     if fecha_hora.minute not in (0, 30):
         errores.append("Las citas se programan en punto o y media (por ejemplo 9:00 o 9:30).")
-    if servicio is not None and Cita.objects.filter(servicio=servicio, fecha_hora=fecha_hora).exclude(estado="CANCELADA").exists():
+    if servicio is not None and Cita.objects.filter(servicio=servicio, fecha_hora__gt=fecha_hora - timedelta(minutes=servicio.duracion_minutos), fecha_hora__lt=fecha_hora + timedelta(minutes=servicio.duracion_minutos)).exclude(estado="CANCELADA").exists():
         errores.append("Ese horario ya está reservado para este servicio. Elija otro.")
     return (None if errores else fecha_hora), errores
 
@@ -58,12 +61,28 @@ def agendar(request, servicio_id):
             "fecha_hora": request.POST.get("fecha_hora", ""),
             "observaciones": request.POST.get("observaciones", "").strip(),
         }
+        if len(datos["observaciones"]) > 200:
+            errores.append("Las observaciones no pueden superar los 200 caracteres.")
         mascota = mascotas.filter(id=datos["mascota"]).first() if datos["mascota"].isdigit() else None
-        fecha_hora, errores = validar_cita(servicio, mascota, datos["fecha_hora"])
+        fecha_hora, errores_fecha = validar_cita(servicio, mascota, datos["fecha_hora"])
+        errores.extend(errores_fecha)
         if not errores:
-            Cita.objects.create(cliente=request.user, mascota=mascota, servicio=servicio, fecha_hora=fecha_hora, observaciones=datos["observaciones"])
-            messages.success(request, "Su cita fue solicitada. Le confirmaremos pronto.")
-            return redirect("mis_citas")
+            try:
+                with transaction.atomic():
+                    servicio_bloqueado = Servicio.objects.select_for_update().get(pk=servicio.pk, activo=True)
+                    _, errores_actuales = validar_cita(servicio_bloqueado, mascota, datos["fecha_hora"])
+                    if errores_actuales:
+                        errores.extend(errores_actuales)
+                    else:
+                        Cita.objects.create(cliente=request.user, mascota=mascota, servicio=servicio_bloqueado, fecha_hora=fecha_hora, observaciones=datos["observaciones"])
+            except IntegrityError:
+                errores.append("Ese horario acaba de reservarse. Elija otro.")
+            except Servicio.DoesNotExist:
+                errores.append("El servicio dejo de estar disponible. Vuelva al catalogo de servicios.")
+            else:
+                if not errores:
+                    messages.success(request, "Su cita fue solicitada. Le confirmaremos pronto.")
+                    return redirect("mis_citas")
     return render(request, "app_agenda/agendar.html", {"servicio": servicio, "mascotas": mascotas, "datos": datos, "errores": errores})
 
 
