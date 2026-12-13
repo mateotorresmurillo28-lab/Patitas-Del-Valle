@@ -4,7 +4,7 @@ Tienda web en Django para consultar productos y servicios para mascotas, gestion
 
 ## Tecnologías y aplicaciones
 
-- Python 3.12 y Django 5.2.
+- Python 3.14 y Django 5.2.
 - SQLite para desarrollo; PostgreSQL mediante `DATABASE_URL` en despliegues compatibles.
 - `app_usuarios`: registro, perfiles, mascotas y roles.
 - `app_catalogo`: categorías, productos e inventario, y servicios.
@@ -17,7 +17,7 @@ Tienda web en Django para consultar productos y servicios para mascotas, gestion
 En Windows PowerShell:
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
