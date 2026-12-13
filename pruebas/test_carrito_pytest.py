@@ -20,9 +20,9 @@ def test_carrito_no_supera_stock(client, producto):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("cantidad", ["abc", "", "0"], ids=["texto", "vacio", "cero"])
-def test_cantidad_invalida_no_rompe_y_usa_minimo_uno(client, producto, cantidad):
+def test_cantidad_invalida_no_modifica_carrito(client, producto, cantidad):
     assert client.post(reverse("agregar_al_carrito", args=[producto.id]), {"cantidad": cantidad}).status_code == 302
-    assert client.session["carrito"][str(producto.id)] == 1
+    assert client.session.get("carrito", {}) == {}
 
 
 @pytest.mark.django_db

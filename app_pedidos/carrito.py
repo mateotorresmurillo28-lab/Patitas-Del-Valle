@@ -7,7 +7,27 @@ CLAVE_SESION = "carrito"
 
 
 def leer(request):
-    return request.session.get(CLAVE_SESION, {})
+    bruto = request.session.get(CLAVE_SESION, {})
+    if not isinstance(bruto, dict):
+        return {}
+    limpio = {}
+    for clave, valor in bruto.items():
+        if not isinstance(clave, (int, str)) or isinstance(clave, bool):
+            continue
+        if isinstance(clave, str) and (not clave.isascii() or not clave.isdecimal()):
+            continue
+        if isinstance(valor, bool) or not isinstance(valor, (int, str)):
+            continue
+        if isinstance(valor, str) and (not valor.isascii() or not valor.isdecimal()):
+            continue
+        try:
+            producto_id = int(clave)
+            cantidad = int(valor)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if producto_id > 0 and cantidad > 0:
+            limpio[str(producto_id)] = cantidad
+    return limpio
 
 
 def guardar(request, carrito):
@@ -20,13 +40,18 @@ def cantidad_de(request, producto_id):
 
 
 def agregar(request, producto_id, cantidad=1):
+    if not validar_cantidad(cantidad):
+        return False
     carrito = leer(request).copy()
     clave = str(producto_id)
     carrito[clave] = carrito.get(clave, 0) + cantidad
     guardar(request, carrito)
+    return True
 
 
 def fijar(request, producto_id, cantidad):
+    if not isinstance(cantidad, int) or cantidad < 0:
+        return False
     carrito = leer(request).copy()
     clave = str(producto_id)
     if cantidad <= 0:
@@ -34,6 +59,7 @@ def fijar(request, producto_id, cantidad):
     else:
         carrito[clave] = cantidad
     guardar(request, carrito)
+    return True
 
 
 def quitar(request, producto_id):
@@ -71,3 +97,7 @@ def entero(valor, defecto=1):
         return int(valor)
     except (TypeError, ValueError):
         return defecto
+
+
+def validar_cantidad(valor):
+    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0

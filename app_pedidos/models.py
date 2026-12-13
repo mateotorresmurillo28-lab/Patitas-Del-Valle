@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -8,6 +10,7 @@ class Pedido(models.Model):
     ESTADOS = [("PENDIENTE", "Pendiente"), ("PAGADO", "Pagado"), ("ENVIADO", "Enviado"), ("ENTREGADO", "Entregado"), ("CANCELADO", "Cancelado")]
     METODOS_PAGO = [("CONTRAENTREGA", "Pago contra entrega"), ("TRANSFERENCIA", "Transferencia bancaria")]
     cliente = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="pedidos")
+    clave_idempotencia = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     creado_en = models.DateTimeField(auto_now_add=True)
     estado = models.CharField(max_length=10, choices=ESTADOS, default="PENDIENTE")
     metodo_pago = models.CharField(max_length=15, choices=METODOS_PAGO, default="CONTRAENTREGA")

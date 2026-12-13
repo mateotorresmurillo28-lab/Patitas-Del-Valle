@@ -1,4 +1,9 @@
 from django.contrib import admin
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import F
+from app_catalogo.models import Producto
 from .models import DetallePedido, Pedido
 
 class DetallePedidoInline(admin.TabularInline):
@@ -6,14 +11,65 @@ class DetallePedidoInline(admin.TabularInline):
     extra = 0
     readonly_fields = ("producto", "nombre_producto", "precio_unitario", "cantidad")
     can_delete = False
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+class PedidoAdminForm(forms.ModelForm):
+    class Meta:
+        model = Pedido
+        fields = "__all__"
+
+    def clean_estado(self):
+        estado_nuevo = self.cleaned_data["estado"]
+        if not self.instance.pk:
+            raise ValidationError("Los pedidos se crean desde una compra confirmada.")
+        estado_anterior = Pedido.objects.get(pk=self.instance.pk).estado
+        transiciones = {
+            "PENDIENTE": {"PAGADO", "CANCELADO"},
+            "PAGADO": {"ENVIADO", "CANCELADO"},
+            "ENVIADO": {"ENTREGADO"},
+            "ENTREGADO": set(),
+            "CANCELADO": set(),
+        }
+        if estado_nuevo != estado_anterior and estado_nuevo not in transiciones[estado_anterior]:
+            raise ValidationError("El cambio de estado no está permitido.")
+        return estado_nuevo
 
 @admin.register(Pedido)
 class PedidoAdmin(admin.ModelAdmin):
+    form = PedidoAdminForm
     list_display = ("id", "cliente", "creado_en", "metodo_pago", "total", "estado")
     list_filter = ("estado", "metodo_pago")
     search_fields = ("id", "cliente__username", "direccion_entrega")
-    list_editable = ("estado",)
     readonly_fields = ("total",)
     inlines = [DetallePedidoInline]
 
-admin.site.register(DetallePedido)
+    def has_add_permission(self, request):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        with transaction.atomic():
+            estado_anterior = Pedido.objects.get(pk=obj.pk).estado if change else None
+            super().save_model(request, obj, form, change)
+            if estado_anterior != "CANCELADO" and obj.estado == "CANCELADO":
+                cantidades = {}
+                for detalle in obj.detalles.all():
+                    cantidades[detalle.producto_id] = cantidades.get(detalle.producto_id, 0) + detalle.cantidad
+                for producto_id, cantidad in cantidades.items():
+                    Producto.objects.select_for_update().filter(pk=producto_id).update(stock=F("stock") + cantidad)
+
+
+@admin.register(DetallePedido)
+class DetallePedidoAdmin(admin.ModelAdmin):
+    list_display = ("pedido", "producto", "cantidad", "precio_unitario")
+    readonly_fields = ("pedido", "producto", "nombre_producto", "precio_unitario", "cantidad")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
