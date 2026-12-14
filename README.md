@@ -39,6 +39,24 @@ SECURE_HSTS_SECONDS=3600
 
 No publiques estas variables ni el archivo `.env`. En producción, configura HTTPS en el proveedor de despliegue; Django redirige a HTTPS, habilita HSTS por una hora y marca las cookies como seguras cuando `DEBUG=False`. Aumenta `SECURE_HSTS_SECONDS` solo después de verificar HTTPS en el dominio.
 
+## Activacion de cuentas por correo
+
+El registro crea la cuenta como inactiva y envia un enlace firmado al correo indicado. En desarrollo, el backend de consola muestra el mensaje y el enlace en la terminal. El enlace activa la cuenta y lleva al formulario de inicio de sesion.
+
+En Render configura estas variables de entorno para enviar correo mediante el proveedor SMTP que uses:
+
+```text
+EMAIL_HOST=<servidor SMTP>
+EMAIL_PORT=587
+EMAIL_HOST_USER=<cuenta remitente>
+EMAIL_HOST_PASSWORD=<clave o clave de aplicacion SMTP>
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+DEFAULT_FROM_EMAIL=<cuenta remitente>
+```
+
+Guarda los cambios con **Save, rebuild, and deploy**. No incluyas credenciales SMTP en GitHub. Si el envio falla, el alta se revierte y puede intentarse de nuevo cuando el correo este configurado.
+
 ## Base de datos y servidor
 
 ```powershell
