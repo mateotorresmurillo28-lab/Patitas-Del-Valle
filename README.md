@@ -43,19 +43,14 @@ No publiques estas variables ni el archivo `.env`. En producción, configura HTT
 
 El registro crea la cuenta como inactiva y envia un enlace firmado al correo indicado. En desarrollo, el backend de consola muestra el mensaje y el enlace en la terminal. El enlace activa la cuenta y lleva al formulario de inicio de sesion.
 
-En Render configura estas variables de entorno para enviar correo mediante el proveedor SMTP que uses:
+En el plan gratuito Render bloquea el SMTP saliente. Configura Resend para el envio HTTPS mediante estas variables:
 
 ```text
-EMAIL_HOST=<servidor SMTP>
-EMAIL_PORT=587
-EMAIL_HOST_USER=<cuenta remitente>
-EMAIL_HOST_PASSWORD=<clave o clave de aplicacion SMTP>
-EMAIL_USE_TLS=True
-EMAIL_USE_SSL=False
-DEFAULT_FROM_EMAIL=<cuenta remitente>
+RESEND_API_KEY=<clave de API de Resend>
+DEFAULT_FROM_EMAIL=onboarding@resend.dev
 ```
 
-Guarda los cambios con **Save, rebuild, and deploy**. No incluyas credenciales SMTP en GitHub. Si el envio falla, el alta se revierte y puede intentarse de nuevo cuando el correo este configurado.
+El remitente de prueba `onboarding@resend.dev` solo puede entregar mensajes a la direccion propietaria de la cuenta de Resend. Para activar cuentas de otras personas, verifica en Resend un dominio que controles y configura `DEFAULT_FROM_EMAIL` con una direccion de ese dominio. Guarda las variables en Render con **Save, rebuild, and deploy**. No publiques la clave de API en GitHub. Si el envio falla, el alta se revierte y puede intentarse de nuevo cuando el correo este configurado.
 
 ## Base de datos y servidor
 

@@ -1,4 +1,7 @@
-from unittest.mock import patch
+import json
+from io import BytesIO
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
 
 import pytest
 from django.core import mail
@@ -149,6 +152,52 @@ def test_registro_no_deja_cuenta_si_falla_el_correo(client, django_user_model):
     assert respuesta.status_code == 200
     assert respuesta.context["errores"]
     assert not django_user_model.objects.filter(username="sin_correo").exists()
+
+
+@pytest.mark.django_db
+@override_settings(RESEND_API_KEY="re_prueba", DEFAULT_FROM_EMAIL="onboarding@resend.dev")
+def test_registro_envia_activacion_por_api_https(client, django_user_model):
+    respuesta_api = MagicMock()
+    respuesta_api.read.return_value = b'{"id":"correo-prueba"}'
+    respuesta_api.__enter__.return_value = respuesta_api
+    with patch("app_usuarios.correos.urlopen", return_value=respuesta_api) as enviar:
+        respuesta = client.post(reverse("registro"), {
+            "username": "ana_resend", "first_name": "Ana", "last_name": "Ejemplo",
+            "email": "ana.resend@correo.example", "email2": "ana.resend@correo.example",
+            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
+            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
+        })
+
+    usuario = django_user_model.objects.get(username="ana_resend")
+    solicitud = enviar.call_args.args[0]
+    contenido = json.loads(solicitud.data.decode("utf-8"))
+    assert respuesta.status_code == 302
+    assert respuesta.url == reverse("login")
+    assert solicitud.full_url == "https://api.resend.com/emails"
+    assert solicitud.get_header("Authorization") == "Bearer re_prueba"
+    assert contenido["to"] == [usuario.email]
+    assert "/usuarios/activar/" in contenido["text"]
+    assert not usuario.is_active
+
+
+@pytest.mark.django_db
+@override_settings(RESEND_API_KEY="re_prueba", DEFAULT_FROM_EMAIL="onboarding@resend.dev")
+def test_error_de_resend_revierte_el_registro(client, django_user_model):
+    error_api = HTTPError(
+        "https://api.resend.com/emails", 403, "dominio sin verificar", {},
+        BytesIO(b'{"message":"sender domain is not verified"}'),
+    )
+    with patch("app_usuarios.correos.urlopen", side_effect=error_api):
+        respuesta = client.post(reverse("registro"), {
+            "username": "ana_sin_resend", "first_name": "Ana", "last_name": "Ejemplo",
+            "email": "ana.sin.resend@correo.example", "email2": "ana.sin.resend@correo.example",
+            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
+            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
+        })
+
+    assert respuesta.status_code == 200
+    assert respuesta.context["errores"]
+    assert not django_user_model.objects.filter(username="ana_sin_resend").exists()
 
 
 @pytest.mark.django_db
