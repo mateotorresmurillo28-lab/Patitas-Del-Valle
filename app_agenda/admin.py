@@ -27,6 +27,7 @@ class CitaAdminForm(forms.ModelForm):
 @admin.register(Cita)
 class CitaAdmin(admin.ModelAdmin):
     form = CitaAdminForm
-    list_display = ("servicio", "mascota", "cliente", "fecha_hora", "estado")
+    list_display = ("servicio", "mascota", "cliente", "fecha_hora", "estado", "observaciones")
     list_filter = ("estado", "servicio__tipo", "fecha_hora")
-    search_fields = ("mascota__nombre", "cliente__username")
+    search_fields = ("mascota__nombre", "cliente__username", "cliente__email", "servicio__nombre")
+    list_select_related = ("servicio", "mascota", "cliente")

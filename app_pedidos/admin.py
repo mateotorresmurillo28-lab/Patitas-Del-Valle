@@ -39,11 +39,22 @@ class PedidoAdminForm(forms.ModelForm):
 @admin.register(Pedido)
 class PedidoAdmin(admin.ModelAdmin):
     form = PedidoAdminForm
-    list_display = ("id", "cliente", "creado_en", "metodo_pago", "total", "estado")
+    list_display = ("id", "cliente", "resumen_productos", "creado_en", "metodo_pago", "total", "estado")
     list_filter = ("estado", "metodo_pago")
-    search_fields = ("id", "cliente__username", "direccion_entrega")
+    search_fields = ("id", "cliente__username", "cliente__email", "direccion_entrega", "detalles__nombre_producto")
+    list_select_related = ("cliente",)
     readonly_fields = ("total",)
     inlines = [DetallePedidoInline]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("detalles")
+
+    @admin.display(description="Productos")
+    def resumen_productos(self, obj):
+        return ", ".join(
+            f"{detalle.nombre_producto} × {detalle.cantidad}"
+            for detalle in obj.detalles.all()
+        ) or "Sin productos"
 
     def has_add_permission(self, request):
         return False
