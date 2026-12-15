@@ -39,8 +39,6 @@ def validar_cita(servicio, mascota, fecha_texto):
         errores.append("El horario de atención es de 8:00 a.m. a 5:00 p.m.")
     if servicio is not None and fecha_hora.hour * 60 + fecha_hora.minute + servicio.duracion_minutos > HORA_CIERRE * 60:
         errores.append("La duracion del servicio debe terminar antes del cierre.")
-    if fecha_hora.minute not in (0, 30):
-        errores.append("Las citas se programan en punto o y media (por ejemplo 9:00 o 9:30).")
     if servicio is not None and Cita.objects.filter(servicio=servicio, fecha_hora__gt=fecha_hora - timedelta(minutes=servicio.duracion_minutos), fecha_hora__lt=fecha_hora + timedelta(minutes=servicio.duracion_minutos)).exclude(estado="CANCELADA").exists():
         errores.append("Ese horario ya está reservado para este servicio. Elija otro.")
     return (None if errores else fecha_hora), errores

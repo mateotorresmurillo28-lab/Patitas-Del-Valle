@@ -11,7 +11,7 @@ from conftest import proxima_fecha
 
 @pytest.mark.django_db
 def test_agenda_acepta_proxima_fecha_valida(servicio, mascota):
-    fecha = proxima_fecha(1, 10, 0).strftime("%Y-%m-%dT%H:%M")
+    fecha = proxima_fecha(1, 10, 15).strftime("%Y-%m-%dT%H:%M")
     valor, errores = validar_cita(servicio, mascota, fecha)
     assert valor is not None
     assert errores == []
@@ -22,9 +22,8 @@ def test_agenda_acepta_proxima_fecha_valida(servicio, mascota):
     proxima_fecha(6, 10, 0).strftime("%Y-%m-%dT%H:%M"),
     proxima_fecha(1, 7, 30).strftime("%Y-%m-%dT%H:%M"),
     proxima_fecha(1, 17, 0).strftime("%Y-%m-%dT%H:%M"),
-    proxima_fecha(1, 10, 15).strftime("%Y-%m-%dT%H:%M"),
     "fecha-invalida",
-], ids=["domingo", "antes-de-abrir", "hora-de-cierre", "minutos-invalidos", "formato-invalido"])
+], ids=["domingo", "antes-de-abrir", "hora-de-cierre", "formato-invalido"])
 def test_agenda_rechaza_fecha_invalida(servicio, mascota, fecha):
     _, errores = validar_cita(servicio, mascota, fecha)
     assert errores
