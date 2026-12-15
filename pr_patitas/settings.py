@@ -101,13 +101,8 @@ LOGOUT_REDIRECT_URL = "inicio"
 
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 if not DEBUG and not RESEND_API_KEY:
-    raise RuntimeError("Define RESEND_API_KEY en el entorno de producción para enviar correos con Resend.")
+    raise RuntimeError("Define RESEND_API_KEY in production to send email with Resend.")
 
-# Resend is called through its HTTPS API in app_usuarios.correos. EMAIL_FROM is
-# the deployment variable; DEFAULT_FROM_EMAIL remains supported for compatibility.
-EMAIL_FROM = os.environ.get(
-    "EMAIL_FROM",
-    os.environ.get("DEFAULT_FROM_EMAIL", "onboarding@resend.dev" if RESEND_API_KEY else "webmaster@localhost"),
-)
+EMAIL_FROM = os.environ.get("EMAIL_FROM", os.environ.get("DEFAULT_FROM_EMAIL", "onboarding@resend.dev" if RESEND_API_KEY else "webmaster@localhost"))
 DEFAULT_FROM_EMAIL = EMAIL_FROM
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

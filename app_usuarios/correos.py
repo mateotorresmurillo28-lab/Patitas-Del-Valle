@@ -83,28 +83,3 @@ def enviar_correo_activacion(request, usuario):
         raise ErrorEnvioActivacion from error
     if enviados != 1:
         raise ErrorEnvioActivacion("El backend no confirmó el envío del correo.")
-
-
-def enviar_codigo_verificacion(email, nombre, codigo):
-    """Envía el OTP por Resend HTTPS; el código nunca se imprime."""
-    asunto = "Tu código de verificación · Patitas del Valle"
-    cuerpo = (
-        f"Hola {nombre},\n\n"
-        f"Tu código de verificación es: {codigo}\n\n"
-        "Vence en 10 minutos y solo puede utilizarse una vez. "
-        "Si no solicitaste una cuenta, ignora este mensaje."
-    )
-    if settings.RESEND_API_KEY:
-        _enviar_por_resend(email, asunto, cuerpo)
-        return
-
-    if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
-        raise ErrorEnvioActivacion("Configura Resend antes de intentar un registro con verificación.")
-    try:
-        enviados = send_mail(
-            asunto, cuerpo, settings.EMAIL_FROM, [email], fail_silently=False,
-        )
-    except Exception as error:
-        raise ErrorEnvioActivacion("No se pudo enviar el código por el backend configurado.") from error
-    if enviados != 1:
-        raise ErrorEnvioActivacion("El backend no confirmó el envío.")
