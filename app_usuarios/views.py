@@ -1,18 +1,25 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from .correos import ErrorEnvioActivacion, enviar_correo_activacion
 from .models import Mascota, Perfil
 from .permisos import crear_roles
 
 CAMPOS_REGISTRO = ("username", "first_name", "last_name", "email", "telefono", "direccion", "barrio")
+logger = logging.getLogger(__name__)
 
 
 def validar_registro(datos, password, password2, email2=None):
@@ -94,17 +101,42 @@ def registro(request):
                     usuario = User.objects.create_user(
                         username=datos["username"], email=datos["email"], password=password,
                         first_name=datos["first_name"], last_name=datos["last_name"],
-                        is_active=True,
+                        is_active=False,
                     )
                     Perfil.objects.create(usuario=usuario, telefono=datos["telefono"], direccion=datos["direccion"], barrio=datos["barrio"])
                     cliente, _ = crear_roles()
                     usuario.groups.add(cliente)
+                    enviar_correo_activacion(request, usuario)
             except IntegrityError:
                 errores.append("No fue posible crear la cuenta porque el usuario o el correo ya están registrados.")
+            except ErrorEnvioActivacion:
+                logger.exception("No se pudo enviar un correo de activación.")
+                errores.append("No pudimos enviar el correo de activación. Inténtalo más tarde o comunícate con la tienda.")
             else:
-                messages.success(request, "Tu cuenta fue creada. Ya puedes iniciar sesión.")
+                messages.success(request, "Te enviamos un correo con el enlace para activar tu cuenta. Revisa también la carpeta de correo no deseado.")
                 return redirect("login")
     return render(request, "app_usuarios/registro.html", {"errores": errores, "datos": datos})
+
+
+def activar_cuenta(request, uidb64, token):
+    User = get_user_model()
+    try:
+        uid = force_str(urlsafe_base64_decode(uidb64))
+        usuario = User.objects.get(pk=uid)
+    except (TypeError, ValueError, OverflowError, UnicodeDecodeError, User.DoesNotExist):
+        usuario = None
+
+    if usuario is None or not default_token_generator.check_token(usuario, token):
+        messages.error(request, "El enlace de activación no es válido o ya venció.")
+        return redirect("login")
+    if usuario.is_active:
+        messages.info(request, "Esta cuenta ya estaba activada. Puedes iniciar sesión.")
+        return redirect("login")
+
+    usuario.is_active = True
+    usuario.save(update_fields=["is_active"])
+    messages.success(request, "Tu cuenta fue activada. Bienvenido a Patitas del Valle.")
+    return redirect("inicio")
 
 
 def iniciar_sesion(request):
