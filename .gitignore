@@ -5,6 +5,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .env
+client_secret_*.json
+oauth_client_*.json
 db.sqlite3
 media/
 staticfiles/

@@ -41,16 +41,18 @@ No publiques estas variables ni el archivo `.env`. En producción, configura HTT
 
 ## Activacion de cuentas por correo
 
-El registro crea la cuenta como inactiva y envia un enlace firmado al correo indicado. En desarrollo, el backend de consola muestra el mensaje y el enlace en la terminal. Al abrir el enlace, la cuenta se activa y la persona llega a la página de inicio.
+El registro crea la cuenta como inactiva y envía un enlace firmado al correo indicado. En desarrollo, si no hay credenciales, el enlace se muestra en la terminal. Al abrir el enlace, la cuenta se activa y la persona llega a la página de inicio.
 
-El registro envia un enlace de activacion firmado mediante Gmail SMTP. Activa la verificacion en dos pasos en la cuenta de Google y genera una contraseña de aplicación. Configura estas variables en Render:
+El registro envía un enlace firmado mediante Gmail API sobre HTTPS. En Google Cloud habilita Gmail API, configura la pantalla OAuth como External, agrega la cuenta remitente como usuario de prueba y crea credenciales OAuth de tipo Desktop app con el permiso `https://www.googleapis.com/auth/gmail.send`. Ejecuta localmente `python scripts/autorizar_gmail_api.py <archivo_client_secret.json>` para autorizar la cuenta y obtener un refresh token. El script no guarda el token en el proyecto.
 
 ```text
 GMAIL_EMAIL=<cuenta de Gmail remitente>
-GMAIL_APP_PASSWORD=<contraseña de aplicación de 16 caracteres>
+GMAIL_API_CLIENT_ID=<client_id OAuth>
+GMAIL_API_CLIENT_SECRET=<client_secret OAuth>
+GMAIL_API_REFRESH_TOKEN=<refresh token obtenido localmente>
 ```
 
-La contraseña de aplicación se guarda como variable secreta; no la escribas en el código ni la subas a GitHub. El remitente será la cuenta GMAIL_EMAIL. Si Gmail rechaza el envío, el alta se revierte y puede intentarse de nuevo al corregir la configuración. En desarrollo sin credenciales, Django muestra el enlace en la terminal y no envía correo real.
+Guarda las cuatro variables como secretos en Render. El remitente será `GMAIL_EMAIL`; Gmail API envía los mensajes por HTTPS, sin SMTP. Si el OAuth consent screen queda en estado Testing, Google hace que el refresh token expire a los 7 días; para uso estable hay que publicar la app OAuth y completar la verificación que Google exija para Gmail API. Si Google rechaza el envío, el alta se revierte y el log informa el estado y el motivo.
 
 ## Base de datos y servidor
 

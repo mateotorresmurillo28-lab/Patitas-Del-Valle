@@ -1,7 +1,10 @@
-from unittest.mock import patch
+import base64
+import json
+from io import BytesIO
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
 
 import pytest
-from django.core import mail
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
@@ -98,34 +101,35 @@ def test_registro_rechaza_usuario_duplicado_sin_distinguir_mayusculas(cliente):
 
 
 @pytest.mark.django_db
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 def test_formulario_registro_crea_usuario_perfil_y_rol_cliente(client, django_user_model):
-    respuesta = client.post(reverse("registro"), {
-        "username": "ana_prueba", "first_name": "Ana", "last_name": "Ejemplo",
-        "email": "ana@correo.example", "email2": "ana@correo.example", "telefono": "3001234567", "direccion": "Calle Ficticia 123",
-        "barrio": "Barrio Prueba", "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-    })
+    with patch("app_usuarios.correos._enviar_con_gmail_api") as enviar:
+        respuesta = client.post(reverse("registro"), {
+            "username": "ana_prueba", "first_name": "Ana", "last_name": "Ejemplo",
+            "email": "ana@correo.example", "email2": "ana@correo.example", "telefono": "3001234567", "direccion": "Calle Ficticia 123",
+            "barrio": "Barrio Prueba", "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
+        })
     usuario = django_user_model.objects.get(username="ana_prueba")
     assert respuesta.status_code == 302
     assert respuesta.url == reverse("login")
     assert not usuario.is_active
-    assert len(mail.outbox) == 1
-    assert "activar/" in mail.outbox[0].body
+    assert enviar.call_count == 1
+    assert enviar.call_args.args[0] == usuario.email
+    assert "/usuarios/activar/" in enviar.call_args.args[2]
     assert Perfil.objects.filter(usuario=usuario, telefono="3001234567").exists()
     assert usuario.groups.filter(name="Cliente").exists()
 
 
 @pytest.mark.django_db
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 def test_enlace_de_correo_activa_cuenta_y_envia_al_inicio(client, django_user_model):
-    respuesta = client.post(reverse("registro"), {
-        "username": "ana_activacion", "first_name": "Ana", "last_name": "Ejemplo",
-        "email": "ana.activacion@correo.example", "email2": "ana.activacion@correo.example",
-        "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-        "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-    })
+    with patch("app_usuarios.correos._enviar_con_gmail_api") as enviar:
+        respuesta = client.post(reverse("registro"), {
+            "username": "ana_activacion", "first_name": "Ana", "last_name": "Ejemplo",
+            "email": "ana.activacion@correo.example", "email2": "ana.activacion@correo.example",
+            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
+            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
+        })
     usuario = django_user_model.objects.get(username="ana_activacion")
-    enlace = next(line for line in mail.outbox[0].body.splitlines() if "/usuarios/activar/" in line)
+    enlace = next(line for line in enviar.call_args.args[2].splitlines() if "/usuarios/activar/" in line)
     assert "_auth_user_id" not in client.session
     assert not client.login(username="ana_activacion", password="ClaveSegura#2026")
     activacion = client.get(enlace)
@@ -154,7 +158,7 @@ def test_enlace_de_activacion_invalido_no_activa_la_cuenta(client, django_user_m
 
 @pytest.mark.django_db
 def test_registro_no_deja_cuenta_si_falla_el_correo(client, django_user_model):
-    with patch("app_usuarios.correos.send_mail", side_effect=OSError("SMTP no disponible")):
+    with patch("app_usuarios.correos._enviar_con_gmail_api", side_effect=OSError("HTTPS no disponible")):
         respuesta = client.post(reverse("registro"), {
             "username": "sin_correo", "first_name": "Ana", "last_name": "Ejemplo",
             "email": "sin.correo@correo.example", "email2": "sin.correo@correo.example",
@@ -167,36 +171,33 @@ def test_registro_no_deja_cuenta_si_falla_el_correo(client, django_user_model):
 
 
 @pytest.mark.django_db
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_registro_envia_enlace_de_activacion_por_backend_de_correo(client, django_user_model):
-    respuesta = client.post(reverse("registro"), {
-        "username": "ana_correo", "first_name": "Ana", "last_name": "Ejemplo",
-        "email": "ana.correo@correo.example", "email2": "ana.correo@correo.example",
-        "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-        "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-    })
+@override_settings(
+    GMAIL_EMAIL="remitente@gmail.com",
+    GMAIL_API_CLIENT_ID="oauth-client-id",
+    GMAIL_API_CLIENT_SECRET="oauth-client-secret",
+    GMAIL_API_REFRESH_TOKEN="oauth-refresh-token",
+)
+def test_gmail_api_envia_mensaje_por_https():
+    respuesta_token = MagicMock()
+    respuesta_token.read.return_value = b'{"access_token":"access-token"}'
+    respuesta_token.__enter__.return_value = respuesta_token
+    respuesta_envio = MagicMock()
+    respuesta_envio.read.return_value = b'{"id":"gmail-message-id"}'
+    respuesta_envio.__enter__.return_value = respuesta_envio
 
-    usuario = django_user_model.objects.get(username="ana_correo")
-    assert respuesta.status_code == 302
-    assert len(mail.outbox) == 1
-    assert mail.outbox[0].to == [usuario.email]
-    assert "/usuarios/activar/" in mail.outbox[0].body
-    assert not usuario.is_active
+    with patch("app_usuarios.correos.urlopen", side_effect=[respuesta_token, respuesta_envio]) as urlopen:
+        from app_usuarios.correos import _enviar_con_gmail_api
+        _enviar_con_gmail_api("cliente@gmail.com", "Activa tu cuenta", "Abre el enlace de activación")
 
-
-@pytest.mark.django_db
-def test_fallo_de_smtp_revierte_el_registro(client, django_user_model):
-    with patch("app_usuarios.correos.send_mail", side_effect=OSError("SMTP no disponible")):
-        respuesta = client.post(reverse("registro"), {
-            "username": "sin_smtp", "first_name": "Ana", "last_name": "Ejemplo",
-            "email": "sin.smtp@correo.example", "email2": "sin.smtp@correo.example",
-            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-        })
-
-    assert respuesta.status_code == 200
-    assert respuesta.context["errores"]
-    assert not django_user_model.objects.filter(username="sin_smtp").exists()
+    token_request, send_request = [call.args[0] for call in urlopen.call_args_list]
+    payload = json.loads(send_request.data.decode("utf-8"))
+    relleno = "=" * (-len(payload["raw"]) % 4)
+    mensaje = base64.urlsafe_b64decode(payload["raw"] + relleno).decode("utf-8")
+    assert token_request.full_url == "https://oauth2.googleapis.com/token"
+    assert send_request.full_url == "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+    assert send_request.get_header("Authorization") == "Bearer access-token"
+    assert "To: cliente@gmail.com" in mensaje
+    assert "Abre el enlace de activación" in mensaje
 
 
 @pytest.mark.django_db

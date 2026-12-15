@@ -100,17 +100,6 @@ LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "inicio"
 
 GMAIL_EMAIL = os.environ.get("GMAIL_EMAIL", "").strip()
-GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "")
-EMAIL_BACKEND = (
-    "django.core.mail.backends.smtp.EmailBackend"
-    if GMAIL_EMAIL and GMAIL_APP_PASSWORD
-    else "django.core.mail.backends.console.EmailBackend"
-)
-EMAIL_HOST = "smtp.gmail.com"
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_USE_SSL = False
-EMAIL_HOST_USER = GMAIL_EMAIL
-EMAIL_HOST_PASSWORD = GMAIL_APP_PASSWORD
-EMAIL_TIMEOUT = 20
-DEFAULT_FROM_EMAIL = GMAIL_EMAIL or "webmaster@localhost"
+GMAIL_API_CLIENT_ID = os.environ.get("GMAIL_API_CLIENT_ID", "").strip()
+GMAIL_API_CLIENT_SECRET = os.environ.get("GMAIL_API_CLIENT_SECRET", "").strip()
+GMAIL_API_REFRESH_TOKEN = os.environ.get("GMAIL_API_REFRESH_TOKEN", "").strip()
