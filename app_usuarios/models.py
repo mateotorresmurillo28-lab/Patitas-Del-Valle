@@ -2,7 +2,6 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator
 from django.db import models
 from django.db.models import Q
-from django.utils import timezone
 
 
 class Perfil(models.Model):
@@ -34,22 +33,3 @@ class Mascota(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.get_especie_display()})"
-
-
-class RegistroPendiente(models.Model):
-    """Datos temporales de registro; no crean una cuenta antes del OTP válido."""
-    username = models.CharField(max_length=150, unique=True)
-    first_name = models.CharField(max_length=150)
-    last_name = models.CharField(max_length=150)
-    email = models.EmailField(max_length=254, unique=True)
-    password_hash = models.CharField(max_length=128)
-    telefono = models.CharField(max_length=15)
-    direccion = models.CharField(max_length=200)
-    barrio = models.CharField(max_length=80)
-    codigo_hash = models.CharField(max_length=128)
-    creado = models.DateTimeField(default=timezone.now)
-    expira = models.DateTimeField()
-    intentos = models.PositiveSmallIntegerField(default=0)
-
-    def __str__(self):
-        return f"Registro pendiente para {self.email}"
