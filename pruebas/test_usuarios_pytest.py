@@ -1,5 +1,4 @@
 import json
-import re
 from io import BytesIO
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
@@ -12,7 +11,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from app_usuarios.models import Perfil, RegistroPendiente
+from app_usuarios.models import Perfil
 from app_usuarios.views import validar_registro
 
 
@@ -109,43 +108,36 @@ def test_formulario_registro_crea_usuario_perfil_y_rol_cliente(client, django_us
         "email": "ana@correo.example", "email2": "ana@correo.example", "telefono": "3001234567", "direccion": "Calle Ficticia 123",
         "barrio": "Barrio Prueba", "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
     })
-    assert respuesta.status_code == 302
-    assert respuesta.url == reverse("verificar_codigo")
-    assert not django_user_model.objects.filter(username="ana_prueba").exists()
-    pendiente = RegistroPendiente.objects.get(username="ana_prueba")
-    assert len(mail.outbox) == 1
-    codigo = re.search(r"(?<!\d)\d{6}(?!\d)", mail.outbox[0].body).group()
-    verificacion = client.post(reverse("verificar_codigo"), {"codigo": codigo})
     usuario = django_user_model.objects.get(username="ana_prueba")
-    assert verificacion.status_code == 302 and verificacion.url == reverse("login")
-    assert usuario.is_active
+    assert respuesta.status_code == 302
+    assert respuesta.url == reverse("login")
+    assert not usuario.is_active
+    assert len(mail.outbox) == 1
+    assert "activar/" in mail.outbox[0].body
     assert Perfil.objects.filter(usuario=usuario, telefono="3001234567").exists()
     assert usuario.groups.filter(name="Cliente").exists()
-    assert not RegistroPendiente.objects.filter(pk=pendiente.pk).exists()
 
 
 @pytest.mark.django_db
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_codigo_de_correo_activa_cuenta_y_es_de_un_solo_uso(client, django_user_model):
+def test_enlace_de_correo_activa_cuenta_y_envia_a_login(client, django_user_model):
     respuesta = client.post(reverse("registro"), {
         "username": "ana_activacion", "first_name": "Ana", "last_name": "Ejemplo",
         "email": "ana.activacion@correo.example", "email2": "ana.activacion@correo.example",
         "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
         "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
     })
-    pendiente = RegistroPendiente.objects.get(username="ana_activacion")
-    codigo = re.search(r"(?<!\d)\d{6}(?!\d)", mail.outbox[0].body).group()
+    usuario = django_user_model.objects.get(username="ana_activacion")
+    enlace = next(line for line in mail.outbox[0].body.splitlines() if "/usuarios/activar/" in line)
     assert "_auth_user_id" not in client.session
     assert not client.login(username="ana_activacion", password="ClaveSegura#2026")
-    activacion = client.post(reverse("verificar_codigo"), {"codigo": codigo})
-    usuario = django_user_model.objects.get(username="ana_activacion")
-    assert respuesta.url == reverse("verificar_codigo")
-    assert activacion.status_code == 302 and activacion.url == reverse("login")
+    activacion = client.get(enlace)
+    usuario.refresh_from_db()
+    assert respuesta.url == reverse("login")
+    assert activacion.status_code == 302
+    assert activacion.url == reverse("login")
     assert usuario.is_active
     assert client.login(username="ana_activacion", password="ClaveSegura#2026")
-    repetido = client.post(reverse("verificar_codigo"), {"codigo": codigo})
-    assert repetido.url == reverse("registro")
-    assert not RegistroPendiente.objects.filter(pk=pendiente.pk).exists()
 
 
 @pytest.mark.django_db
@@ -191,18 +183,17 @@ def test_registro_envia_activacion_por_api_https(client, django_user_model):
             "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
         })
 
-    pendiente = RegistroPendiente.objects.get(username="ana_resend")
+    usuario = django_user_model.objects.get(username="ana_resend")
     solicitud = enviar.call_args.args[0]
     contenido = json.loads(solicitud.data.decode("utf-8"))
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("verificar_codigo")
+    assert respuesta.url == reverse("login")
     assert solicitud.full_url == "https://api.resend.com/emails"
     assert solicitud.get_header("Authorization") == "Bearer re_prueba"
     assert contenido["from"] == "onboarding@resend.dev"
-    assert contenido["to"] == [pendiente.email]
-    assert "código de verificación" in contenido["text"]
-    assert not django_user_model.objects.filter(username="ana_resend").exists()
-    assert RegistroPendiente.objects.filter(pk=pendiente.pk).exists()
+    assert contenido["to"] == [usuario.email]
+    assert "/usuarios/activar/" in contenido["text"]
+    assert not usuario.is_active
 
 
 @pytest.mark.django_db
