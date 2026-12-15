@@ -1,15 +1,6 @@
-import json
-from io import BytesIO
-from unittest.mock import MagicMock, patch
-from urllib.error import HTTPError
-
 import pytest
-from django.core import mail
 from django.contrib.auth import get_user_model
-from django.test import override_settings
 from django.urls import reverse
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
 
 from app_usuarios.models import Perfil
 from app_usuarios.views import validar_registro
@@ -36,6 +27,20 @@ def test_registro_rechaza_correo_de_confirmacion_distinto():
     datos = {"username": "cuenta", "first_name": "Ana", "last_name": "Prueba", "email": "ana@correo.example", "telefono": "3001234567", "direccion": "Calle 123", "barrio": "Centro"}
     errores = validar_registro(datos, "ClaveSegura#2026", "ClaveSegura#2026", "otra@correo.example")
     assert any("correos" in error for error in errores)
+
+
+@pytest.mark.django_db
+def test_formulario_no_crea_cuenta_si_los_correos_no_coinciden(client, django_user_model):
+    respuesta = client.post(reverse("registro"), {
+        "username": "correos_distintos", "first_name": "Ana", "last_name": "Prueba",
+        "email": "ana@correo.example", "email2": "otra@correo.example",
+        "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
+        "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
+    })
+
+    assert respuesta.status_code == 200
+    assert any("correos" in error for error in respuesta.context["errores"])
+    assert not django_user_model.objects.filter(username="correos_distintos").exists()
 
 
 @pytest.mark.django_db
@@ -101,119 +106,20 @@ def test_registro_rechaza_usuario_duplicado_sin_distinguir_mayusculas(cliente):
 
 
 @pytest.mark.django_db
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_formulario_registro_crea_usuario_perfil_y_rol_cliente(client, django_user_model):
+def test_formulario_registro_crea_cuenta_activa_perfil_y_rol_cliente(client, django_user_model):
     respuesta = client.post(reverse("registro"), {
         "username": "ana_prueba", "first_name": "Ana", "last_name": "Ejemplo",
         "email": "ana@correo.example", "email2": "ana@correo.example", "telefono": "3001234567", "direccion": "Calle Ficticia 123",
         "barrio": "Barrio Prueba", "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
     })
     usuario = django_user_model.objects.get(username="ana_prueba")
+
     assert respuesta.status_code == 302
     assert respuesta.url == reverse("login")
-    assert not usuario.is_active
-    assert len(mail.outbox) == 1
-    assert "activar/" in mail.outbox[0].body
+    assert usuario.is_active
     assert Perfil.objects.filter(usuario=usuario, telefono="3001234567").exists()
     assert usuario.groups.filter(name="Cliente").exists()
-
-
-@pytest.mark.django_db
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_enlace_de_correo_activa_cuenta_y_envia_a_login(client, django_user_model):
-    respuesta = client.post(reverse("registro"), {
-        "username": "ana_activacion", "first_name": "Ana", "last_name": "Ejemplo",
-        "email": "ana.activacion@correo.example", "email2": "ana.activacion@correo.example",
-        "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-        "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-    })
-    usuario = django_user_model.objects.get(username="ana_activacion")
-    enlace = next(line for line in mail.outbox[0].body.splitlines() if "/usuarios/activar/" in line)
-    assert "_auth_user_id" not in client.session
-    assert not client.login(username="ana_activacion", password="ClaveSegura#2026")
-    activacion = client.get(enlace)
-    usuario.refresh_from_db()
-    assert respuesta.url == reverse("login")
-    assert activacion.status_code == 302
-    assert activacion.url == reverse("login")
-    assert usuario.is_active
-    assert client.login(username="ana_activacion", password="ClaveSegura#2026")
-
-
-@pytest.mark.django_db
-def test_enlace_de_activacion_invalido_no_activa_la_cuenta(client, django_user_model):
-    usuario = django_user_model.objects.create_user(
-        username="cuenta_pendiente", email="pendiente@correo.example", password="ClaveSegura#2026",
-        is_active=False,
-    )
-    uid = urlsafe_base64_encode(force_bytes(usuario.pk))
-    respuesta = client.get(reverse("activar_cuenta", args=[uid, "token-invalido"]))
-    usuario.refresh_from_db()
-
-    assert respuesta.status_code == 302
-    assert respuesta.url == reverse("login")
-    assert not usuario.is_active
-
-
-@pytest.mark.django_db
-def test_registro_no_deja_cuenta_si_falla_el_correo(client, django_user_model):
-    with patch("app_usuarios.correos.send_mail", side_effect=OSError("SMTP no disponible")):
-        respuesta = client.post(reverse("registro"), {
-            "username": "sin_correo", "first_name": "Ana", "last_name": "Ejemplo",
-            "email": "sin.correo@correo.example", "email2": "sin.correo@correo.example",
-            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-        })
-    assert respuesta.status_code == 200
-    assert respuesta.context["errores"]
-    assert not django_user_model.objects.filter(username="sin_correo").exists()
-
-
-@pytest.mark.django_db
-@override_settings(RESEND_API_KEY="re_prueba", EMAIL_FROM="onboarding@resend.dev")
-def test_registro_envia_activacion_por_api_https(client, django_user_model):
-    respuesta_api = MagicMock()
-    respuesta_api.read.return_value = b'{"id":"correo-prueba"}'
-    respuesta_api.__enter__.return_value = respuesta_api
-    with patch("app_usuarios.correos.urlopen", return_value=respuesta_api) as enviar:
-        respuesta = client.post(reverse("registro"), {
-            "username": "ana_resend", "first_name": "Ana", "last_name": "Ejemplo",
-            "email": "ana.resend@correo.example", "email2": "ana.resend@correo.example",
-            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-        })
-
-    usuario = django_user_model.objects.get(username="ana_resend")
-    solicitud = enviar.call_args.args[0]
-    contenido = json.loads(solicitud.data.decode("utf-8"))
-    assert respuesta.status_code == 302
-    assert respuesta.url == reverse("login")
-    assert solicitud.full_url == "https://api.resend.com/emails"
-    assert solicitud.get_header("Authorization") == "Bearer re_prueba"
-    assert contenido["from"] == "onboarding@resend.dev"
-    assert contenido["to"] == [usuario.email]
-    assert "/usuarios/activar/" in contenido["text"]
-    assert not usuario.is_active
-
-
-@pytest.mark.django_db
-@override_settings(RESEND_API_KEY="re_prueba", EMAIL_FROM="onboarding@resend.dev")
-def test_error_de_resend_revierte_el_registro(client, django_user_model):
-    error_api = HTTPError(
-        "https://api.resend.com/emails", 403, "dominio sin verificar", {},
-        BytesIO(b'{"message":"sender domain is not verified"}'),
-    )
-    with patch("app_usuarios.correos.urlopen", side_effect=error_api):
-        respuesta = client.post(reverse("registro"), {
-            "username": "ana_sin_resend", "first_name": "Ana", "last_name": "Ejemplo",
-            "email": "ana.sin.resend@correo.example", "email2": "ana.sin.resend@correo.example",
-            "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
-            "password": "ClaveSegura#2026", "password2": "ClaveSegura#2026",
-        })
-
-    assert respuesta.status_code == 200
-    assert respuesta.context["errores"]
-    assert not django_user_model.objects.filter(username="ana_sin_resend").exists()
+    assert client.login(username="ana_prueba", password="ClaveSegura#2026")
 
 
 @pytest.mark.django_db

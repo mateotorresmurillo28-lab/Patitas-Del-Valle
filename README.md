@@ -39,18 +39,9 @@ SECURE_HSTS_SECONDS=3600
 
 No publiques estas variables ni el archivo `.env`. En producción, configura HTTPS en el proveedor de despliegue; Django redirige a HTTPS, habilita HSTS por una hora y marca las cookies como seguras cuando `DEBUG=False`. Aumenta `SECURE_HSTS_SECONDS` solo después de verificar HTTPS en el dominio.
 
-## Activacion de cuentas por correo
+## Registro de cuentas
 
-El registro crea la cuenta como inactiva y envia un enlace firmado al correo indicado. En desarrollo, el backend de consola muestra el mensaje y el enlace en la terminal. El enlace activa la cuenta y lleva al formulario de inicio de sesion.
-
-El registro envia un enlace de activacion firmado mediante la API HTTPS de Resend. Configura estas variables en Render:
-
-```text
-RESEND_API_KEY=<clave de API de Resend>
-EMAIL_FROM=Patitas del Valle <cuentas@tu-dominio-verificado.com>
-```
-
-EMAIL_FROM debe usar una direccion de un dominio verificado en Resend. DEFAULT_FROM_EMAIL se admite como alias, aunque EMAIL_FROM tiene prioridad. El remitente onboarding@resend.dev solo permite pruebas dirigidas al correo propietario de Resend. No publiques la clave en GitHub. Si Resend rechaza el mensaje, el alta se revierte y puede intentarse de nuevo tras corregir la configuracion.
+El registro conserva todos sus campos, incluidos correo y confirmacion de correo. El servidor comprueba el formato y que ambos correos coincidan. Al completar el formulario, la cuenta queda activa inmediatamente y la persona puede iniciar sesion con su usuario y contrasena. El registro no envia correo ni requiere configuracion de Resend.
 
 ## Base de datos y servidor
 
