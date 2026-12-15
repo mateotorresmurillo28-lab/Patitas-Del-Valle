@@ -54,23 +54,25 @@ def agendar(request, servicio_id):
         messages.warning(request, "Para agendar un servicio primero registre a su mascota.")
         return redirect("nueva_mascota")
     errores = []
-    datos = {"mascota": "", "fecha_hora": "", "observaciones": ""}
+    datos = {"mascota": "", "fecha": "", "hora": "", "observaciones": ""}
     if request.method == "POST":
         datos = {
             "mascota": request.POST.get("mascota", ""),
-            "fecha_hora": request.POST.get("fecha_hora", ""),
+            "fecha": request.POST.get("fecha", "").strip(),
+            "hora": request.POST.get("hora", "").strip(),
             "observaciones": request.POST.get("observaciones", "").strip(),
         }
+        fecha_hora_texto = f"{datos['fecha']}T{datos['hora']}"
         if len(datos["observaciones"]) > 200:
             errores.append("Las observaciones no pueden superar los 200 caracteres.")
         mascota = mascotas.filter(id=datos["mascota"]).first() if datos["mascota"].isdigit() else None
-        fecha_hora, errores_fecha = validar_cita(servicio, mascota, datos["fecha_hora"])
+        fecha_hora, errores_fecha = validar_cita(servicio, mascota, fecha_hora_texto)
         errores.extend(errores_fecha)
         if not errores:
             try:
                 with transaction.atomic():
                     servicio_bloqueado = Servicio.objects.select_for_update().get(pk=servicio.pk, activo=True)
-                    _, errores_actuales = validar_cita(servicio_bloqueado, mascota, datos["fecha_hora"])
+                    _, errores_actuales = validar_cita(servicio_bloqueado, mascota, fecha_hora_texto)
                     if errores_actuales:
                         errores.extend(errores_actuales)
                     else:

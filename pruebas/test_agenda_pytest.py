@@ -38,7 +38,24 @@ def test_agenda_requiere_mascota(servicio):
 
 @pytest.mark.django_db
 def test_cita_integracion_crea_solicitud(cliente_con_sesion, servicio, mascota):
-    fecha = proxima_fecha(1, 10, 0).strftime("%Y-%m-%dT%H:%M")
-    respuesta = cliente_con_sesion.post(reverse("agendar", args=[servicio.id]), {"mascota": mascota.id, "fecha_hora": fecha})
+    fecha_hora = proxima_fecha(1, 10, 0)
+    respuesta = cliente_con_sesion.post(reverse("agendar", args=[servicio.id]), {
+        "mascota": mascota.id,
+        "fecha": fecha_hora.strftime("%Y-%m-%d"),
+        "hora": fecha_hora.strftime("%H:%M"),
+    })
     assert respuesta.status_code == 302
     assert Cita.objects.filter(cliente=mascota.propietario, estado="SOLICITADA").exists()
+
+
+@pytest.mark.django_db
+def test_cita_requiere_fecha_y_hora_separadas(cliente_con_sesion, servicio, mascota):
+    respuesta = cliente_con_sesion.post(reverse("agendar", args=[servicio.id]), {
+        "mascota": mascota.id,
+        "fecha": proxima_fecha(1, 10, 0).strftime("%Y-%m-%d"),
+        "hora": "",
+    })
+
+    assert respuesta.status_code == 200
+    assert respuesta.context["errores"]
+    assert not Cita.objects.filter(cliente=mascota.propietario, estado="SOLICITADA").exists()
