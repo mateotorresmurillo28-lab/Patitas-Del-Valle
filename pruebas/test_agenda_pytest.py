@@ -36,7 +36,7 @@ def test_agenda_requiere_mascota(servicio):
 
 
 @pytest.mark.django_db
-def test_cita_integracion_crea_solicitud(cliente_con_sesion, servicio, mascota):
+def test_agendar_agrega_servicio_a_la_bolsa_sin_reservar_hasta_compra(cliente_con_sesion, servicio, mascota):
     fecha_hora = proxima_fecha(1, 10, 0)
     respuesta = cliente_con_sesion.post(reverse("agendar", args=[servicio.id]), {
         "mascota": mascota.id,
@@ -44,7 +44,9 @@ def test_cita_integracion_crea_solicitud(cliente_con_sesion, servicio, mascota):
         "hora": fecha_hora.strftime("%H:%M"),
     })
     assert respuesta.status_code == 302
-    assert Cita.objects.filter(cliente=mascota.propietario, estado="SOLICITADA").exists()
+    assert respuesta.url == reverse("ver_carrito")
+    assert len(cliente_con_sesion.session["carrito_servicios"]) == 1
+    assert not Cita.objects.filter(cliente=mascota.propietario, estado="SOLICITADA").exists()
 
 
 @pytest.mark.django_db

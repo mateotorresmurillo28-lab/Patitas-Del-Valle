@@ -5,6 +5,7 @@ from django.db import models
 from django.db.models import Q
 
 from app_catalogo.models import Producto
+from app_catalogo.models import Servicio
 
 
 class Pedido(models.Model):
@@ -31,7 +32,9 @@ class Pedido(models.Model):
 
 class DetallePedido(models.Model):
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="detalles")
-    producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
+    producto = models.ForeignKey(Producto, on_delete=models.PROTECT, null=True, blank=True)
+    servicio = models.ForeignKey(Servicio, on_delete=models.PROTECT, null=True, blank=True)
+    cita = models.ForeignKey("app_agenda.Cita", on_delete=models.PROTECT, null=True, blank=True)
     nombre_producto = models.CharField(max_length=120)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
     cantidad = models.PositiveIntegerField()
@@ -40,6 +43,13 @@ class DetallePedido(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(precio_unitario__gt=0), name="detalle_pedido_precio_positivo"),
             models.CheckConstraint(condition=Q(cantidad__gt=0), name="detalle_pedido_cantidad_positiva"),
+            models.CheckConstraint(
+                condition=(
+                    Q(producto__isnull=False, servicio__isnull=True, cita__isnull=True)
+                    | Q(producto__isnull=True, servicio__isnull=False, cita__isnull=False)
+                ),
+                name="detalle_pedido_un_producto_o_servicio",
+            ),
         ]
 
     @property

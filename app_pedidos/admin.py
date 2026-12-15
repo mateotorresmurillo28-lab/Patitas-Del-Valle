@@ -9,7 +9,7 @@ from .models import DetallePedido, Pedido
 class DetallePedidoInline(admin.TabularInline):
     model = DetallePedido
     extra = 0
-    readonly_fields = ("producto", "nombre_producto", "precio_unitario", "cantidad")
+    readonly_fields = ("producto", "servicio", "cita", "nombre_producto", "precio_unitario", "cantidad")
     can_delete = False
     def has_add_permission(self, request, obj=None):
         return False
@@ -49,12 +49,12 @@ class PedidoAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("detalles")
 
-    @admin.display(description="Productos")
+    @admin.display(description="Artículos del pedido")
     def resumen_productos(self, obj):
         return ", ".join(
             f"{detalle.nombre_producto} × {detalle.cantidad}"
             for detalle in obj.detalles.all()
-        ) or "Sin productos"
+        ) or "Sin artículos"
 
     def has_add_permission(self, request):
         return False
@@ -67,16 +67,20 @@ class PedidoAdmin(admin.ModelAdmin):
             super().save_model(request, obj, form, change)
             if estado_anterior != "CANCELADO" and obj.estado == "CANCELADO":
                 cantidades = {}
-                for detalle in obj.detalles.all():
-                    cantidades[detalle.producto_id] = cantidades.get(detalle.producto_id, 0) + detalle.cantidad
+                for detalle in obj.detalles.select_related("cita"):
+                    if detalle.producto_id:
+                        cantidades[detalle.producto_id] = cantidades.get(detalle.producto_id, 0) + detalle.cantidad
+                    if detalle.cita and detalle.cita.estado in ("SOLICITADA", "CONFIRMADA"):
+                        detalle.cita.estado = "CANCELADA"
+                        detalle.cita.save(update_fields=["estado"])
                 for producto_id, cantidad in cantidades.items():
                     Producto.objects.select_for_update().filter(pk=producto_id).update(stock=F("stock") + cantidad)
 
 
 @admin.register(DetallePedido)
 class DetallePedidoAdmin(admin.ModelAdmin):
-    list_display = ("pedido", "producto", "cantidad", "precio_unitario")
-    readonly_fields = ("pedido", "producto", "nombre_producto", "precio_unitario", "cantidad")
+    list_display = ("pedido", "nombre_producto", "producto", "servicio", "cantidad", "precio_unitario")
+    readonly_fields = ("pedido", "producto", "servicio", "cita", "nombre_producto", "precio_unitario", "cantidad")
 
     def has_add_permission(self, request):
         return False

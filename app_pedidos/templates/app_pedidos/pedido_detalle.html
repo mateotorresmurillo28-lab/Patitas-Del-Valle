@@ -1,1 +1,17 @@
-{% extends 'base.html' %}{% block title %}Pedido #{{ pedido.id }}{% endblock %}{% block content %}<section class="container py-5"><h1>Pedido #{{ pedido.id }}</h1><p>Estado: {{ pedido.get_estado_display }} · Entrega: {{ pedido.direccion_entrega }}</p><div class="card card-body">{% for detalle in pedido.detalles.all %}<p>{{ detalle.nombre_producto }} × {{ detalle.cantidad }} — ${{ detalle.subtotal }}</p>{% endfor %}<hr><strong>Total: ${{ pedido.total }}</strong></div><a class="btn btn-outline-primary mt-3" href="{% url 'mis_pedidos' %}">Volver a mis pedidos</a></section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Pedido #{{ pedido.id }}{% endblock %}
+{% block content %}
+<section class="container py-5">
+    <h1>Pedido #{{ pedido.id }}</h1>
+    <p>Estado: {{ pedido.get_estado_display }} · Entrega: {{ pedido.direccion_entrega }}</p>
+    <div class="card card-body">
+        {% for detalle in pedido.detalles.all %}
+        <p>{{ detalle.nombre_producto }}{% if detalle.producto_id %} × {{ detalle.cantidad }}{% endif %} — ${{ detalle.subtotal }}
+            {% if detalle.cita %}<br><small>Cita para {{ detalle.cita.mascota.nombre }}: {{ detalle.cita.fecha_hora|date:'d/m/Y H:i' }} ({{ detalle.cita.get_estado_display }})</small>{% endif %}
+        </p>
+        {% endfor %}
+        <hr><strong>Total: ${{ pedido.total }}</strong>
+    </div>
+    <a class="btn btn-outline-primary mt-3" href="{% url 'mis_pedidos' %}">Volver a mis pedidos</a>
+</section>
+{% endblock %}

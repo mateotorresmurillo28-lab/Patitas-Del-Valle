@@ -6,6 +6,7 @@ urlpatterns = [
     path("carrito/agregar/<int:id>/", views.agregar_al_carrito, name="agregar_al_carrito"),
     path("carrito/actualizar/<int:id>/", views.actualizar_carrito, name="actualizar_carrito"),
     path("carrito/quitar/<int:id>/", views.quitar_del_carrito, name="quitar_del_carrito"),
+    path("carrito/quitar-servicio/<str:clave>/", views.quitar_servicio_del_carrito, name="quitar_servicio_del_carrito"),
     path("carrito/vaciar/", views.vaciar_carrito, name="vaciar_carrito"),
     path("confirmar/", views.confirmar_pedido, name="confirmar_pedido"),
     path("mis-pedidos/", views.mis_pedidos, name="mis_pedidos"),

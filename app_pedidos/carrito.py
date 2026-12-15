@@ -1,9 +1,12 @@
 """Helpers for the session cart. Session keys are strings for JSON storage."""
 from decimal import Decimal
+from uuid import uuid4
 
-from app_catalogo.models import Producto
+from app_catalogo.models import Producto, Servicio
+from app_usuarios.models import Mascota
 
 CLAVE_SESION = "carrito"
+CLAVE_SERVICIOS_SESION = "carrito_servicios"
 
 
 def leer(request):
@@ -32,6 +35,63 @@ def leer(request):
 
 def guardar(request, carrito):
     request.session[CLAVE_SESION] = carrito
+    request.session.modified = True
+
+
+def leer_servicios(request):
+    """Lee y limpia las citas de servicio guardadas en la sesión."""
+    bruto = request.session.get(CLAVE_SERVICIOS_SESION, [])
+    if not isinstance(bruto, list):
+        return []
+    limpios = []
+    for linea in bruto:
+        if not isinstance(linea, dict):
+            continue
+        clave = linea.get("clave")
+        servicio_id = linea.get("servicio_id")
+        mascota_id = linea.get("mascota_id")
+        fecha_hora = linea.get("fecha_hora")
+        observaciones = linea.get("observaciones", "")
+        if not isinstance(clave, str) or len(clave) > 40:
+            continue
+        if not all(isinstance(valor, (int, str)) and str(valor).isascii() and str(valor).isdecimal()
+                   for valor in (servicio_id, mascota_id)):
+            continue
+        if not isinstance(fecha_hora, str) or len(fecha_hora) != 16:
+            continue
+        if not isinstance(observaciones, str):
+            continue
+        limpios.append({
+            "clave": clave,
+            "servicio_id": int(servicio_id),
+            "mascota_id": int(mascota_id),
+            "fecha_hora": fecha_hora,
+            "observaciones": observaciones[:200],
+        })
+    return limpios
+
+
+def agregar_servicio(request, servicio, mascota, fecha_hora, observaciones=""):
+    """Guarda el servicio solicitado con la mascota y hora elegidas."""
+    lineas = leer_servicios(request)
+    clave = str(uuid4())
+    lineas.append({
+        "clave": clave,
+        "servicio_id": servicio.pk,
+        "mascota_id": mascota.pk,
+        "fecha_hora": fecha_hora.strftime("%Y-%m-%dT%H:%M"),
+        "observaciones": observaciones[:200],
+    })
+    request.session[CLAVE_SERVICIOS_SESION] = lineas
+    request.session.modified = True
+    return clave
+
+
+def quitar_servicio(request, clave):
+    """Elimina de la bolsa una cita de servicio seleccionada."""
+    request.session[CLAVE_SERVICIOS_SESION] = [
+        linea for linea in leer_servicios(request) if linea["clave"] != clave
+    ]
     request.session.modified = True
 
 
@@ -68,10 +128,12 @@ def quitar(request, producto_id):
 
 def vaciar(request):
     guardar(request, {})
+    request.session[CLAVE_SERVICIOS_SESION] = []
+    request.session.modified = True
 
 
 def cantidad_total(request):
-    return sum(leer(request).values())
+    return sum(leer(request).values()) + len(leer_servicios(request))
 
 
 def detallar(request):
@@ -87,8 +149,34 @@ def detallar(request):
     for producto in productos:
         cantidad = carrito.get(str(producto.id), 0)
         subtotal = producto.precio * cantidad
-        items.append({"producto": producto, "cantidad": cantidad, "subtotal": subtotal})
+        items.append({
+            "tipo": "producto", "producto": producto, "servicio": None,
+            "nombre": producto.nombre, "clave": str(producto.pk),
+            "cantidad": cantidad, "subtotal": subtotal,
+        })
         total += subtotal
+    servicios_sesion = leer_servicios(request)
+    servicio_ids = {linea["servicio_id"] for linea in servicios_sesion}
+    mascota_ids = {linea["mascota_id"] for linea in servicios_sesion}
+    servicios = {obj.pk: obj for obj in Servicio.objects.filter(pk__in=servicio_ids)}
+    mascotas = {
+        obj.pk: obj for obj in Mascota.objects.filter(
+            pk__in=mascota_ids, propietario=request.user
+        )
+    } if getattr(request, "user", None) and request.user.is_authenticated else {}
+    for linea in servicios_sesion:
+        servicio = servicios.get(linea["servicio_id"])
+        mascota = mascotas.get(linea["mascota_id"])
+        if servicio is None or mascota is None:
+            continue
+        items.append({
+            "tipo": "servicio", "producto": None, "servicio": servicio,
+            "nombre": servicio.nombre, "clave": linea["clave"], "cantidad": 1,
+            "mascota": mascota, "fecha": linea["fecha_hora"][:10],
+            "hora": linea["fecha_hora"][11:], "cita_datos": linea,
+            "subtotal": servicio.precio,
+        })
+        total += servicio.precio
     return items, total
 
 

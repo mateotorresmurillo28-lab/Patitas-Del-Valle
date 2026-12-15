@@ -27,6 +27,39 @@ def test_crear_pedido_descuenta_inventario_y_guarda_detalles(cliente_con_sesion,
 
 
 @pytest.mark.django_db
+def test_compra_combina_producto_y_servicio_en_un_pedido(cliente_con_sesion, cliente, producto, servicio, mascota):
+    from conftest import proxima_fecha
+
+    fecha_hora = proxima_fecha(1, 10, 0)
+    sesion = cliente_con_sesion.session
+    sesion["carrito"] = {str(producto.id): 1}
+    sesion.save()
+    respuesta_agenda = cliente_con_sesion.post(reverse("agendar", args=[servicio.id]), {
+        "mascota": mascota.id,
+        "fecha": fecha_hora.strftime("%Y-%m-%d"),
+        "hora": fecha_hora.strftime("%H:%M"),
+    })
+    assert respuesta_agenda.status_code == 302
+    assert cliente_con_sesion.session["carrito"] == {str(producto.id): 1}
+
+    url = reverse("confirmar_pedido")
+    token = cliente_con_sesion.get(url).context["clave_compra"]
+    respuesta = cliente_con_sesion.post(url, {
+        "direccion_entrega": "Calle Ficticia 123",
+        "metodo_pago": "CONTRAENTREGA",
+        "clave_compra": token,
+    })
+
+    pedido = Pedido.objects.get(cliente=cliente)
+    producto.refresh_from_db()
+    assert respuesta.status_code == 302
+    assert pedido.total == producto.precio + servicio.precio
+    assert pedido.detalles.count() == 2
+    assert producto.stock == 4
+    assert pedido.detalles.filter(servicio=servicio, cita__mascota=mascota).exists()
+
+
+@pytest.mark.django_db
 def test_pedido_sin_direccion_no_se_crea(cliente_con_sesion, cliente, producto):
     sesion = cliente_con_sesion.session
     sesion["carrito"] = {str(producto.id): 1}

@@ -1,1 +1,47 @@
-{% extends 'base.html' %}{% block title %}Mi carrito | Patitas del Valle{% endblock %}{% block content %}<section class="container py-5"><h1>Mi carrito</h1>{% if items %}<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Producto</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead><tbody>{% for item in items %}<tr><td>{{ item.producto.nombre }}</td><td>${{ item.producto.precio }}</td><td><form class="d-flex gap-2" method="post" action="{% url 'actualizar_carrito' item.producto.id %}">{% csrf_token %}<input class="form-control" type="number" min="0" max="{{ item.producto.stock }}" name="cantidad" value="{{ item.cantidad }}"><button class="btn btn-outline-primary">Actualizar</button></form></td><td>${{ item.subtotal }}</td><td><form method="post" action="{% url 'quitar_del_carrito' item.producto.id %}">{% csrf_token %}<button class="btn btn-outline-danger">Quitar</button></form></td></tr>{% endfor %}</tbody></table></div><p class="fs-4 text-end">Total: <strong>${{ total }}</strong></p><div class="d-flex justify-content-end gap-2"><form method="post" action="{% url 'vaciar_carrito' %}">{% csrf_token %}<button class="btn btn-outline-secondary">Vaciar carrito</button></form><a class="btn btn-primary" href="{% url 'confirmar_pedido' %}">Continuar compra</a></div>{% else %}<p>Tu carrito está vacío.</p><a href="{% url 'lista_productos' %}" class="btn btn-primary">Ver catálogo</a>{% endif %}</section>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Mi bolsa | Patitas del Valle{% endblock %}
+{% block content %}
+<section class="container py-5">
+    <h1>Mi bolsa</h1>
+    {% if items %}
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Artículo</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>
+                        <strong>{{ item.nombre }}</strong>
+                        {% if item.tipo == 'servicio' %}<div class="small text-secondary">Para {{ item.mascota.nombre }} · {{ item.fecha }} a las {{ item.hora }}</div>{% endif %}
+                    </td>
+                    <td>{% if item.tipo == 'producto' %}${{ item.producto.precio }}{% else %}${{ item.servicio.precio }}{% endif %}</td>
+                    <td>
+                        {% if item.tipo == 'producto' %}
+                        <form class="d-flex gap-2" method="post" action="{% url 'actualizar_carrito' item.producto.id %}">
+                            {% csrf_token %}<input class="form-control" type="number" min="0" max="{{ item.producto.stock }}" name="cantidad" value="{{ item.cantidad }}"><button class="btn btn-outline-primary">Actualizar</button>
+                        </form>
+                        {% else %}1{% endif %}
+                    </td>
+                    <td>${{ item.subtotal }}</td>
+                    <td>
+                        {% if item.tipo == 'producto' %}
+                        <form method="post" action="{% url 'quitar_del_carrito' item.producto.id %}">{% csrf_token %}<button class="btn btn-outline-danger">Quitar</button></form>
+                        {% else %}
+                        <form method="post" action="{% url 'quitar_servicio_del_carrito' item.clave %}">{% csrf_token %}<button class="btn btn-outline-danger">Quitar</button></form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="fs-4 text-end">Total: <strong>${{ total }}</strong></p>
+    <div class="d-flex justify-content-end gap-2">
+        <form method="post" action="{% url 'vaciar_carrito' %}">{% csrf_token %}<button class="btn btn-outline-secondary">Vaciar bolsa</button></form>
+        <a class="btn btn-primary" href="{% url 'confirmar_pedido' %}">Continuar compra</a>
+    </div>
+    {% else %}
+    <p>Tu bolsa está vacía.</p><a href="{% url 'lista_productos' %}" class="btn btn-primary">Ver catálogo</a>
+    {% endif %}
+</section>
+{% endblock %}

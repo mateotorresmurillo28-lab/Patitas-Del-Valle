@@ -2,12 +2,12 @@ from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from app_catalogo.models import Servicio
+from app_pedidos import carrito
 from app_usuarios.models import Mascota
 from .models import Cita
 
@@ -68,21 +68,20 @@ def agendar(request, servicio_id):
         errores.extend(errores_fecha)
         if not errores:
             try:
-                with transaction.atomic():
-                    servicio_bloqueado = Servicio.objects.select_for_update().get(pk=servicio.pk, activo=True)
-                    _, errores_actuales = validar_cita(servicio_bloqueado, mascota, fecha_hora_texto)
-                    if errores_actuales:
-                        errores.extend(errores_actuales)
-                    else:
-                        Cita.objects.create(cliente=request.user, mascota=mascota, servicio=servicio_bloqueado, fecha_hora=fecha_hora, observaciones=datos["observaciones"])
-            except IntegrityError:
-                errores.append("Ese horario acaba de reservarse. Elija otro.")
+                servicio_disponible = Servicio.objects.get(pk=servicio.pk, activo=True)
+                _, errores_actuales = validar_cita(servicio_disponible, mascota, fecha_hora_texto)
+                if errores_actuales:
+                    errores.extend(errores_actuales)
+                else:
+                    carrito.agregar_servicio(
+                        request, servicio_disponible, mascota, fecha_hora, datos["observaciones"]
+                    )
             except Servicio.DoesNotExist:
                 errores.append("El servicio dejo de estar disponible. Vuelva al catalogo de servicios.")
             else:
                 if not errores:
-                    messages.success(request, "Su cita fue solicitada. Le confirmaremos pronto.")
-                    return redirect("mis_citas")
+                    messages.success(request, "Servicio agregado a la bolsa. Confirme la compra para registrar la cita.")
+                    return redirect("ver_carrito")
     return render(request, "app_agenda/agendar.html", {"servicio": servicio, "mascotas": mascotas, "datos": datos, "errores": errores})
 
 
