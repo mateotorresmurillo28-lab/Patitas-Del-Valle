@@ -43,14 +43,14 @@ No publiques estas variables ni el archivo `.env`. En producción, configura HTT
 
 El formulario valida todos los datos y requiere que ambos correos coincidan exactamente. La cuenta no se crea hasta que la persona introduce el codigo de seis digitos recibido por correo. El codigo vence en 10 minutos, se almacena como hash, admite hasta cinco intentos y solo se utiliza una vez. Se puede solicitar un nuevo codigo despues de un minuto. El backend de consola no se usa para mostrar codigos.
 
-En local, copia `.env.example` a `.env` y configura Gmail SMTP con una contrasena de aplicacion. En el plan gratuito Render puede bloquear SMTP saliente; configura Resend para el envio HTTPS mediante estas variables:
+El registro envia los codigos OTP mediante la API HTTPS de Resend; no se usa Gmail SMTP ni se imprime el codigo en consola. En Render configura las variables siguientes:
 
 ```text
 RESEND_API_KEY=<clave de API de Resend>
-DEFAULT_FROM_EMAIL=onboarding@resend.dev
+EMAIL_FROM=Patitas del Valle <cuentas@tu-dominio-verificado.com>
 ```
 
-El remitente de prueba `onboarding@resend.dev` solo puede entregar mensajes a la direccion propietaria de la cuenta de Resend. Para enviar codigos a otras personas, verifica en Resend un dominio que controles y configura `DEFAULT_FROM_EMAIL` con una direccion de ese dominio. Guarda las variables en Render con **Save, rebuild, and deploy**. No publiques la clave de API ni `.env` en GitHub. Si el envio falla, no se crea la cuenta.
+EMAIL_FROM debe usar una direccion de tu dominio verificado en Resend. DEFAULT_FROM_EMAIL sigue admitido como alias, pero EMAIL_FROM tiene prioridad. El remitente onboarding@resend.dev solo sirve para pruebas limitadas al correo propietario de Resend. No publiques la clave en GitHub. Si el envio falla, no se crea el registro pendiente.
 
 ## Base de datos y servidor
 

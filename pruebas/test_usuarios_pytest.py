@@ -68,6 +68,21 @@ def test_registro_rechaza_contacto_compuesto_solo_por_espacios(client, campo, va
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("password,password2", [("        ", "        "), ("ClaveSegura#2026", "        ")])
+def test_registro_rechaza_contrasenas_obligatorias_en_blanco(client, password, password2):
+    respuesta = client.post(reverse("registro"), {
+        "username": "clave_blanca", "first_name": "Ana", "last_name": "Prueba",
+        "email": "clave.blanca@correo.example", "email2": "clave.blanca@correo.example",
+        "telefono": "3001234567", "direccion": "Calle Ficticia 123", "barrio": "Centro",
+        "password": password, "password2": password2,
+    })
+
+    assert respuesta.status_code == 200
+    assert respuesta.context["errores"]
+    assert not get_user_model().objects.filter(username="clave_blanca").exists()
+
+
+@pytest.mark.django_db
 def test_registro_rechaza_correo_duplicado(client, cliente):
     respuesta = client.post(reverse("registro"), {
         "username": "otra_cuenta", "first_name": "Otra", "last_name": "Persona",
@@ -163,7 +178,7 @@ def test_registro_no_deja_cuenta_si_falla_el_correo(client, django_user_model):
 
 
 @pytest.mark.django_db
-@override_settings(RESEND_API_KEY="re_prueba", DEFAULT_FROM_EMAIL="onboarding@resend.dev")
+@override_settings(RESEND_API_KEY="re_prueba", EMAIL_FROM="onboarding@resend.dev")
 def test_registro_envia_activacion_por_api_https(client, django_user_model):
     respuesta_api = MagicMock()
     respuesta_api.read.return_value = b'{"id":"correo-prueba"}'
@@ -180,9 +195,10 @@ def test_registro_envia_activacion_por_api_https(client, django_user_model):
     solicitud = enviar.call_args.args[0]
     contenido = json.loads(solicitud.data.decode("utf-8"))
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("login")
+    assert respuesta.url == reverse("verificar_codigo")
     assert solicitud.full_url == "https://api.resend.com/emails"
     assert solicitud.get_header("Authorization") == "Bearer re_prueba"
+    assert contenido["from"] == "onboarding@resend.dev"
     assert contenido["to"] == [pendiente.email]
     assert "código de verificación" in contenido["text"]
     assert not django_user_model.objects.filter(username="ana_resend").exists()
@@ -190,7 +206,7 @@ def test_registro_envia_activacion_por_api_https(client, django_user_model):
 
 
 @pytest.mark.django_db
-@override_settings(RESEND_API_KEY="re_prueba", DEFAULT_FROM_EMAIL="onboarding@resend.dev")
+@override_settings(RESEND_API_KEY="re_prueba", EMAIL_FROM="onboarding@resend.dev")
 def test_error_de_resend_revierte_el_registro(client, django_user_model):
     error_api = HTTPError(
         "https://api.resend.com/emails", 403, "dominio sin verificar", {},

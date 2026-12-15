@@ -81,11 +81,9 @@ def validar_registro(datos, password, password2, email2=None):
         errores.append("La dirección es obligatoria.")
     if len(username) > 150 or len(nombre) > 150 or len(apellido) > 150:
         errores.append("Revisa la longitud de los campos de nombre y usuario.")
-    if not password:
+    if not password.strip():
         errores.append("La contraseña es obligatoria.")
-    elif not password.strip():
-        errores.append("La contraseña no puede contener solo espacios.")
-    if not password2:
+    if not password2.strip():
         errores.append("Confirma tu contraseña.")
     if password != password2:
         errores.append("Las contraseñas no coinciden.")

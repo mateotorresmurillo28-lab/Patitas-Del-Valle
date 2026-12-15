@@ -65,3 +65,27 @@ def test_servicio_rechaza_precio_cero(servicio):
     servicio.precio = Decimal("0")
     with pytest.raises(ValidationError):
         servicio.full_clean()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("precio", ["-1", "0"])
+def test_formulario_admin_servicio_rechaza_precio_no_positivo(servicio, precio):
+    ModelForm = forms.modelform_factory(Servicio, fields="__all__")
+    form = ModelForm(data={
+        "nombre": servicio.nombre,
+        "tipo": servicio.tipo,
+        "descripcion": servicio.descripcion,
+        "precio": precio,
+        "duracion_minutos": servicio.duracion_minutos,
+        "activo": "on",
+    }, instance=servicio)
+
+    assert not form.is_valid()
+    assert "precio" in form.errors
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("precio", [Decimal("-1"), Decimal("0")])
+def test_base_de_datos_rechaza_precio_no_positivo_en_servicio(servicio, precio):
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Servicio.objects.filter(pk=servicio.pk).update(precio=precio)
