@@ -39,18 +39,18 @@ SECURE_HSTS_SECONDS=3600
 
 No publiques estas variables ni el archivo `.env`. En producción, configura HTTPS en el proveedor de despliegue; Django redirige a HTTPS, habilita HSTS por una hora y marca las cookies como seguras cuando `DEBUG=False`. Aumenta `SECURE_HSTS_SECONDS` solo después de verificar HTTPS en el dominio.
 
-## Activacion de cuentas por correo
+## Verificacion de cuentas por codigo
 
-El registro crea la cuenta como inactiva y envia un enlace firmado al correo indicado. En desarrollo, el backend de consola muestra el mensaje y el enlace en la terminal. El enlace activa la cuenta y lleva al formulario de inicio de sesion.
+El formulario valida todos los datos y requiere que ambos correos coincidan exactamente. La cuenta no se crea hasta que la persona introduce el codigo de seis digitos recibido por correo. El codigo vence en 10 minutos, se almacena como hash, admite hasta cinco intentos y solo se utiliza una vez. Se puede solicitar un nuevo codigo despues de un minuto. El backend de consola no se usa para mostrar codigos.
 
-En el plan gratuito Render bloquea el SMTP saliente. Configura Resend para el envio HTTPS mediante estas variables:
+En local, copia `.env.example` a `.env` y configura Gmail SMTP con una contrasena de aplicacion. En el plan gratuito Render puede bloquear SMTP saliente; configura Resend para el envio HTTPS mediante estas variables:
 
 ```text
 RESEND_API_KEY=<clave de API de Resend>
 DEFAULT_FROM_EMAIL=onboarding@resend.dev
 ```
 
-El remitente de prueba `onboarding@resend.dev` solo puede entregar mensajes a la direccion propietaria de la cuenta de Resend. Para activar cuentas de otras personas, verifica en Resend un dominio que controles y configura `DEFAULT_FROM_EMAIL` con una direccion de ese dominio. Guarda las variables en Render con **Save, rebuild, and deploy**. No publiques la clave de API en GitHub. Si el envio falla, el alta se revierte y puede intentarse de nuevo cuando el correo este configurado.
+El remitente de prueba `onboarding@resend.dev` solo puede entregar mensajes a la direccion propietaria de la cuenta de Resend. Para enviar codigos a otras personas, verifica en Resend un dominio que controles y configura `DEFAULT_FROM_EMAIL` con una direccion de ese dominio. Guarda las variables en Render con **Save, rebuild, and deploy**. No publiques la clave de API ni `.env` en GitHub. Si el envio falla, no se crea la cuenta.
 
 ## Base de datos y servidor
 

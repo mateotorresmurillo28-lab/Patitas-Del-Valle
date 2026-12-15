@@ -75,3 +75,57 @@ def enviar_correo_activacion(request, usuario):
         raise ErrorEnvioActivacion from error
     if enviados != 1:
         raise ErrorEnvioActivacion("El backend no confirmó el envío del correo.")
+
+
+def enviar_codigo_verificacion(email, nombre, codigo):
+    """Envía un OTP real por Resend HTTPS o SMTP autenticado; nunca lo imprime."""
+    asunto = "Tu código de verificación · Patitas del Valle"
+    cuerpo = (
+        f"Hola {nombre},\n\n"
+        f"Tu código de verificación es: {codigo}\n\n"
+        "Vence en 10 minutos y solo puede utilizarse una vez. "
+        "Si no solicitaste una cuenta, ignora este mensaje."
+    )
+    if settings.RESEND_API_KEY:
+        solicitud = Request(
+            "https://api.resend.com/emails",
+            data=json.dumps({
+                "from": settings.DEFAULT_FROM_EMAIL,
+                "to": [email],
+                "subject": asunto,
+                "text": cuerpo,
+            }).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {settings.RESEND_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(solicitud, timeout=15) as respuesta:
+                resultado = json.loads(respuesta.read().decode("utf-8"))
+        except HTTPError as error:
+            detalle = error.read().decode("utf-8", errors="replace")
+            raise ErrorEnvioActivacion(f"Resend devolvió HTTP {error.code}: {detalle}") from error
+        except (URLError, TimeoutError, OSError) as error:
+            raise ErrorEnvioActivacion("No se pudo conectar con el servicio de correo.") from error
+        if not resultado.get("id"):
+            raise ErrorEnvioActivacion("El servicio de correo no confirmó el envío.")
+        return
+
+    backend_consola = "django.core.mail.backends.console.EmailBackend"
+    backend_smtp = "django.core.mail.backends.smtp.EmailBackend"
+    if settings.EMAIL_BACKEND == backend_consola:
+        raise ErrorEnvioActivacion("El backend de consola no está permitido para verificar correos.")
+    if settings.EMAIL_BACKEND == backend_smtp and not all((
+        settings.EMAIL_HOST, settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD,
+    )):
+        raise ErrorEnvioActivacion("Configura Resend o las credenciales SMTP antes de enviar códigos.")
+    try:
+        enviados = send_mail(
+            asunto, cuerpo, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False,
+        )
+    except Exception as error:
+        raise ErrorEnvioActivacion("No se pudo enviar el código por SMTP.") from error
+    if enviados != 1:
+        raise ErrorEnvioActivacion("El servidor SMTP no confirmó el envío.")
