@@ -99,10 +99,18 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "inicio"
 
-RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
-if not DEBUG and not RESEND_API_KEY:
-    raise RuntimeError("Define RESEND_API_KEY in production to send email with Resend.")
-
-EMAIL_FROM = os.environ.get("EMAIL_FROM", os.environ.get("DEFAULT_FROM_EMAIL", "onboarding@resend.dev" if RESEND_API_KEY else "webmaster@localhost"))
-DEFAULT_FROM_EMAIL = EMAIL_FROM
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+GMAIL_EMAIL = os.environ.get("GMAIL_EMAIL", "").strip()
+GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "")
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if GMAIL_EMAIL and GMAIL_APP_PASSWORD
+    else "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_USE_SSL = False
+EMAIL_HOST_USER = GMAIL_EMAIL
+EMAIL_HOST_PASSWORD = GMAIL_APP_PASSWORD
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = GMAIL_EMAIL or "webmaster@localhost"

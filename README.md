@@ -43,14 +43,14 @@ No publiques estas variables ni el archivo `.env`. En producción, configura HTT
 
 El registro crea la cuenta como inactiva y envia un enlace firmado al correo indicado. En desarrollo, el backend de consola muestra el mensaje y el enlace en la terminal. Al abrir el enlace, la cuenta se activa y la persona llega a la página de inicio.
 
-El registro envia un enlace de activacion firmado mediante la API HTTPS de Resend. Configura estas variables en Render:
+El registro envia un enlace de activacion firmado mediante Gmail SMTP. Activa la verificacion en dos pasos en la cuenta de Google y genera una contraseña de aplicación. Configura estas variables en Render:
 
 ```text
-RESEND_API_KEY=<clave de API de Resend>
-EMAIL_FROM=Patitas del Valle <cuentas@tu-dominio-verificado.com>
+GMAIL_EMAIL=<cuenta de Gmail remitente>
+GMAIL_APP_PASSWORD=<contraseña de aplicación de 16 caracteres>
 ```
 
-EMAIL_FROM debe usar una direccion de un dominio verificado en Resend. DEFAULT_FROM_EMAIL se admite como alias, aunque EMAIL_FROM tiene prioridad. El remitente onboarding@resend.dev solo permite pruebas dirigidas al correo propietario de Resend. No publiques la clave en GitHub. Si Resend rechaza el mensaje, el alta se revierte y puede intentarse de nuevo tras corregir la configuracion.
+La contraseña de aplicación se guarda como variable secreta; no la escribas en el código ni la subas a GitHub. El remitente será la cuenta GMAIL_EMAIL. Si Gmail rechaza el envío, el alta se revierte y puede intentarse de nuevo al corregir la configuración. En desarrollo sin credenciales, Django muestra el enlace en la terminal y no envía correo real.
 
 ## Base de datos y servidor
 
